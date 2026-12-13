@@ -47,3 +47,24 @@ This is a front-end prototype, not production authentication. The source current
 When Firebase is configured, the page writes uploaded-document/chat workspace data to Firestore and creates login audit records. The audit path also calls ipapi.co to obtain an IP address and approximate location, then records those details with the account email/name and browser/device summary. Users should be clearly informed before this is enabled; remove or replace this collection with an explicit, appropriate consent flow before public or real-user use.
 
 Use only synthetic or public sample documents in this demo.
+
+## Admin access and hosted settings
+
+Only `vamsigavara@gmail.com` is allowlisted for the System Audit panel after email OTP verification. Public demo sign-in and the legacy master-key shortcut are removed. The panel stores and reads login audit records through Firebase Firestore.
+
+Add the following under **Streamlit Community Cloud → App settings → Secrets** to enable OTP delivery and hosted audit storage. Firebase Authentication and Firestore must also be enabled for that Firebase project.
+
+```toml
+[firebase]
+apiKey = "YOUR_FIREBASE_WEB_API_KEY"
+authDomain = "YOUR_FIREBASE_AUTH_DOMAIN"
+projectId = "YOUR_FIREBASE_PROJECT_ID"
+appId = "YOUR_FIREBASE_APP_ID"
+
+[emailjs]
+service_id = "YOUR_EMAILJS_SERVICE_ID"
+template_id = "YOUR_EMAILJS_TEMPLATE_ID"
+public_key = "YOUR_EMAILJS_PUBLIC_KEY"
+```
+
+Without these settings, the app cannot send sign-in codes or persist audit records. Keep private credentials in Streamlit Secrets rather than committing them to GitHub.
