@@ -30,6 +30,10 @@ Streamlit embeds the existing `index.html` interface in the app.
 3. Select branch `main` and main file path `app.py`.
 4. Deploy. Streamlit will provide the hosted `streamlit.app` URL.
 
+## Public demo
+
+The Streamlit page includes an **Open Local Demo** option. It opens the bundled sample workspace without email sign-in or cloud persistence; its demo session is not granted administrator access.
+
 ## Configuration
 
 - Firebase configuration is read from the hosting runtime globals `__firebase_config`, `__app_id`, and optionally `__initial_auth_token`. Without Firebase configuration, the app falls back to browser local storage.
