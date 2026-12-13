@@ -255,7 +255,7 @@
       <!-- Cloud Sync Status Pill -->
       <div id="sync-status-pill" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
         <span id="sync-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
-        <span id="sync-label">Cloud Synced</span>
+        <span id="sync-label">Local Storage</span>
       </div>
 
       <!-- Retrieval Mode Pill Switcher -->
@@ -408,7 +408,7 @@
                 </div>
                 <div>
                   <h2 class="font-bold text-sm text-slate-900 dark:text-white">Grounded Multi-Document Research Workspace</h2>
-                  <p class="text-xs text-slate-500 dark:text-slate-400">Your documents and research conversations are saved automatically to your account.</p>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">The local demo keeps documents and chat history in this browser. Use only public or sample documents.</p>
                 </div>
               </div>
               <button onclick="clearUserChatHistory()" class="text-[11px] font-medium text-slate-400 hover:text-rose-500 transition shrink-0">
@@ -1789,7 +1789,7 @@
       renderDocumentList();
       renderDocumentViewer();
       renderSavedChatHistory();
-      setSyncStatus("synced", "Cloud Synced");
+      setSyncStatus("synced", db && firebaseUser ? "Cloud Synced" : "Saved Locally");
     }
 
     async function persistUserWorkspaceData() {
@@ -1825,7 +1825,7 @@
           return;
         }
       }
-      setSyncStatus("synced", "Cloud Synced");
+      setSyncStatus("synced", db && firebaseUser ? "Cloud Synced" : "Saved Locally");
     }
 
     window.clearUserChatHistory = async function() {
