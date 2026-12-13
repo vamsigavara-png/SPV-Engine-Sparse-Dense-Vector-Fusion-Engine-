@@ -1,0 +1,2815 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hybrid RAG Research Assistant — Multi-Document Intelligence</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter & JetBrains Mono Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- PDF.js via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- EmailJS Browser SDK for Real Email OTP Delivery -->
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+  <!-- Lucide Icons via CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              925: '#0a0f1d',
+              950: '#060913',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.45); }
+
+    .citation-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 1px 7px;
+      margin: 0 2px;
+      border-radius: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      vertical-align: baseline;
+    }
+    .dark .citation-pill {
+      background: rgba(56, 189, 248, 0.16);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .dark .citation-pill:hover {
+      background: rgba(56, 189, 248, 0.3);
+      transform: translateY(-1px);
+    }
+    html:not(.dark) .citation-pill {
+      background: #e0f2fe;
+      color: #0369a1;
+      border: 1px solid #bae6fd;
+    }
+    html:not(.dark) .citation-pill:hover {
+      background: #bae6fd;
+      transform: translateY(-1px);
+    }
+
+    mark.source-highlight {
+      background-color: #fef08a;
+      color: #0f172a;
+      padding: 2px 4px;
+      border-radius: 4px;
+      box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.45);
+      font-weight: 500;
+    }
+
+    @keyframes pulse-dot {
+      0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+      40% { transform: scale(1); opacity: 1; }
+    }
+    .typing-dot {
+      animation: pulse-dot 1.3s infinite ease-in-out both;
+    }
+    .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+    .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased h-screen flex flex-col overflow-hidden selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- Toast Notification (Never uses alert()) -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none flex items-center gap-2.5 bg-slate-900 dark:bg-sky-500 text-white dark:text-slate-950 font-medium text-xs sm:text-sm px-4 py-3 rounded-xl shadow-2xl border border-slate-700 dark:border-sky-300">
+    <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i>
+    <span id="toast-msg">Action completed</span>
+  </div>
+
+  <!-- =======================================================================
+       1. ENTERPRISE EMAIL + 6-DIGIT OTP AUTHENTICATION GATE
+       (Clean corporate login; zero mention of telemetry or admin auditing)
+       ======================================================================= -->
+  <div id="auth-gate" class="fixed inset-0 z-50 bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-md space-y-6">
+      <!-- Brand Header -->
+      <div class="text-center space-y-2">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center text-white font-mono font-bold text-sm shadow-lg shadow-sky-500/25 mx-auto">
+          RAG
+        </div>
+        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+          Hybrid RAG Research Workspace
+        </h1>
+        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+          Sign in with your email to access your persistent research library and grounded synthesis threads.
+        </p>
+      </div>
+
+      <!-- Auth Card -->
+      <div class="bg-white dark:bg-slate-925 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-xl space-y-6">
+        <!-- Step 1: Email Entry -->
+        <form id="auth-email-form" onsubmit="handleSendOtp(event)" class="space-y-4">
+          <div class="space-y-1.5">
+            <label for="auth-name-input" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Full Name <span class="text-slate-400 font-normal">(Optional for returning users)</span>
+            </label>
+            <input
+              id="auth-name-input"
+              type="text"
+              placeholder="Dr. Alex Rivera"
+              class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 text-slate-900 dark:text-white placeholder-slate-400"
+            />
+          </div>
+
+          <div class="space-y-1.5">
+            <label for="auth-email-input" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Work or Personal Email
+            </label>
+            <input
+              id="auth-email-input"
+              type="text"
+              autocomplete="email"
+              required
+              placeholder="name@company.com"
+              class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 text-slate-900 dark:text-white placeholder-slate-400"
+            />
+          </div>
+
+          <!-- Actionable Email Delivery Diagnostic Box (Shown only if EmailJS/SMTP returns an error) -->
+          <div id="auth-send-error-box" class="hidden p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-600 dark:text-rose-300 space-y-1.5">
+            <div class="flex items-center gap-1.5 font-bold text-rose-700 dark:text-rose-200">
+              <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+              <span id="auth-send-error-title">Email Delivery Error</span>
+            </div>
+            <p id="auth-send-error-detail" class="leading-relaxed"></p>
+          </div>
+
+          <button
+            id="send-otp-btn"
+            type="submit"
+            class="w-full py-3 px-4 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-md shadow-sky-500/20 transition"
+          >
+            <span>Send Verification Code</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </form>
+
+        <!-- Step 2: 6-Digit OTP Verification -->
+        <form id="auth-otp-form" onsubmit="handleVerifyOtp(event)" class="hidden space-y-5">
+          <div class="space-y-1 text-center">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20">
+              <i data-lucide="mail-check" class="w-3.5 h-3.5"></i>
+              Verification Code Dispatched
+            </span>
+            <p class="text-xs text-slate-600 dark:text-slate-300 pt-1.5 leading-relaxed">
+              A 6-digit verification code has been sent to <strong id="otp-target-email" class="text-slate-900 dark:text-white"></strong>. Please check your inbox (and spam folder) and enter the code below.
+            </p>
+          </div>
+
+          <!-- 6 Auto-Advancing OTP Digit Boxes -->
+          <div class="flex items-center justify-center gap-2 sm:gap-2.5" id="otp-boxes-container">
+            <input type="text" inputmode="numeric" maxlength="1" class="otp-digit w-11 h-12 text-center font-mono text-lg font-bold rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 text-slate-900 dark:text-white" />
+            <input type="text" inputmode="numeric" maxlength="1" class="otp-digit w-11 h-12 text-center font-mono text-lg font-bold rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 text-slate-900 dark:text-white" />
+            <input type="text" inputmode="numeric" maxlength="1" class="otp-digit w-11 h-12 text-center font-mono text-lg font-bold rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 text-slate-900 dark:text-white" />
+            <input type="text" inputmode="numeric" maxlength="1" class="otp-digit w-11 h-12 text-center font-mono text-lg font-bold rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 text-slate-900 dark:text-white" />
+            <input type="text" inputmode="numeric" maxlength="1" class="otp-digit w-11 h-12 text-center font-mono text-lg font-bold rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 text-slate-900 dark:text-white" />
+            <input type="text" inputmode="numeric" maxlength="1" class="otp-digit w-11 h-12 text-center font-mono text-lg font-bold rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 text-slate-900 dark:text-white" />
+          </div>
+
+          <p id="otp-error-msg" class="hidden text-center text-xs font-medium text-rose-500">
+            Invalid or expired verification code. Please check your email and try again.
+          </p>
+
+          <button
+            id="verify-otp-btn"
+            type="submit"
+            class="w-full py-3 px-4 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-md shadow-sky-500/20 transition"
+          >
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+            <span>Verify &amp; Enter Workspace</span>
+          </button>
+
+          <div class="flex items-center justify-between text-xs pt-1">
+            <button type="button" onclick="resetAuthToEmailStep()" class="text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 font-medium">
+              &larr; Change email
+            </button>
+            <button id="resend-otp-btn" type="button" onclick="resendOtpCode()" disabled class="text-sky-600 dark:text-sky-400 disabled:text-slate-400 font-medium">
+              Resend code (<span id="otp-timer">30</span>s)
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <p class="text-center text-[11px] text-slate-400">
+        Your documents and research conversations are encrypted and automatically synced to your workspace account.
+      </p>
+    </div>
+  </div>
+
+  <!-- Top App Header -->
+  <header class="h-14 shrink-0 bg-white dark:bg-slate-925 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-5 flex items-center justify-between gap-2 z-30">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <button id="mobile-sidebar-btn" onclick="toggleMobileSidebar()" class="lg:hidden p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300" aria-label="Toggle documents sidebar">
+        <i data-lucide="panel-left" class="w-5 h-5"></i>
+      </button>
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center text-white font-mono font-bold text-xs shadow-md shadow-sky-500/20 shrink-0">
+        RAG
+      </div>
+      <div class="truncate">
+        <div class="flex items-center gap-2">
+          <h1 class="font-bold text-sm sm:text-base tracking-tight truncate">Hybrid RAG Research Assistant</h1>
+          <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+            BM25 + Vector + RRF + Rerank
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Header Controls -->
+    <div class="flex items-center gap-2 shrink-0">
+      <!-- Cloud Sync Status Pill -->
+      <div id="sync-status-pill" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
+        <span id="sync-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+        <span id="sync-label">Cloud Synced</span>
+      </div>
+
+      <!-- Retrieval Mode Pill Switcher -->
+      <div class="hidden md:flex items-center bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs">
+        <button id="mode-hybrid-btn" onclick="setRetrievalMode('hybrid')" class="px-2.5 py-1 rounded-lg font-semibold bg-white dark:bg-sky-500/20 text-sky-600 dark:text-sky-300 border border-slate-200/80 dark:border-sky-500/30 shadow-xs transition">
+          Hybrid + Rerank
+        </button>
+        <button id="mode-vector-btn" onclick="setRetrievalMode('vector')" class="px-2.5 py-1 rounded-lg font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">
+          Vector-Only Baseline
+        </button>
+      </div>
+
+      <!-- RESTRICTED ADMIN CONSOLE BUTTON (Hidden in DOM until verified admin role is confirmed) -->
+      <button id="admin-console-nav-btn" onclick="openAdminConsole()" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-600 dark:text-amber-300 border border-amber-500/30 transition">
+        <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i>
+        <span>System Audit</span>
+      </button>
+
+      <!-- Run Benchmark Eval Button -->
+      <button onclick="openEvalModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm shadow-indigo-600/25 transition">
+        <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
+        <span class="hidden sm:inline">Run Benchmark Eval</span>
+        <span class="sm:hidden">Eval</span>
+      </button>
+
+      <!-- Theme Toggle -->
+      <button id="theme-toggle" onclick="toggleTheme()" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-sky-500/40 transition" aria-label="Toggle theme">
+        <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+        <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+      </button>
+
+      <!-- User Account Pill & Sign Out -->
+      <div class="flex items-center gap-1.5 pl-1.5 border-l border-slate-200 dark:border-slate-800">
+        <span id="header-user-email" class="hidden xl:inline text-xs font-mono text-slate-600 dark:text-slate-300 max-w-[160px] truncate"></span>
+        <button onclick="handleSignOut()" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-900 hover:bg-rose-500/15 hover:text-rose-500 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 transition" title="Sign Out">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main 3-Pane Research Workspace -->
+  <div class="flex-1 flex min-h-0 relative overflow-hidden">
+
+    <!-- Mobile Backdrop for Sidebar -->
+    <div id="sidebar-backdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-30 hidden lg:hidden"></div>
+
+    <!-- LEFT SIDEBAR: Document Ingestion & Index Inspector -->
+    <aside id="left-sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-80 bg-white dark:bg-slate-925 border-r border-slate-200 dark:border-slate-800 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out">
+      <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="database" class="w-4 h-4 text-sky-500"></i>
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Knowledge Base &amp; Index</h2>
+        </div>
+        <button onclick="toggleMobileSidebar()" class="lg:hidden p-1 rounded-lg text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 space-y-5">
+        <!-- Upload Dropzone -->
+        <div>
+          <label for="file-upload-input" id="drop-zone" class="flex flex-col items-center justify-center p-4 border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-sky-500 dark:hover:border-sky-500 rounded-2xl bg-slate-50 dark:bg-slate-900/50 cursor-pointer transition group text-center">
+            <div class="w-10 h-10 rounded-xl bg-sky-500/10 text-sky-500 flex items-center justify-center mb-2 group-hover:scale-105 transition">
+              <i data-lucide="file-up" class="w-5 h-5"></i>
+            </div>
+            <p class="text-xs font-semibold text-slate-800 dark:text-slate-200">Upload PDF, TXT, or MD</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Extracts pages &amp; builds hybrid index locally</p>
+            <input id="file-upload-input" type="file" accept=".pdf,.txt,.md" multiple class="hidden" onchange="handleFileUpload(event)" />
+          </label>
+          <div id="upload-status" class="hidden mt-2 p-2.5 rounded-xl bg-sky-500/10 border border-sky-500/20 text-xs text-sky-600 dark:text-sky-300 flex items-center gap-2">
+            <i data-lucide="loader-2" class="w-4 h-4 animate-spin shrink-0"></i>
+            <span id="upload-status-text">Parsing document...</span>
+          </div>
+        </div>
+
+        <!-- Mobile Retrieval Mode Selector -->
+        <div class="md:hidden space-y-1.5">
+          <label class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Retrieval Strategy</label>
+          <div class="grid grid-cols-2 gap-1.5 bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs">
+            <button id="mob-mode-hybrid" onclick="setRetrievalMode('hybrid')" class="py-1.5 px-2 rounded-lg font-semibold bg-white dark:bg-sky-500/20 text-sky-600 dark:text-sky-300">Hybrid + Rerank</button>
+            <button id="mob-mode-vector" onclick="setRetrievalMode('vector')" class="py-1.5 px-2 rounded-lg font-medium text-slate-500">Vector Baseline</button>
+          </div>
+        </div>
+
+        <!-- Live Index Stats -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800">
+            <span class="text-[11px] text-slate-500 dark:text-slate-400 block">Indexed Docs</span>
+            <span id="stat-doc-count" class="text-lg font-mono font-bold text-slate-900 dark:text-white">0</span>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800">
+            <span class="text-[11px] text-slate-500 dark:text-slate-400 block">Total Chunks</span>
+            <span id="stat-chunk-count" class="text-lg font-mono font-bold text-sky-600 dark:text-sky-400">0</span>
+          </div>
+        </div>
+
+        <!-- Indexed Documents List -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Active Corpus</span>
+            <button onclick="restoreSampleDocs()" class="text-[11px] font-medium text-sky-600 dark:text-sky-400 hover:underline">
+              + Reset Samples
+            </button>
+          </div>
+          <div id="doc-list" class="space-y-2">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Chunk Inspector Preview -->
+        <div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Pipeline Parameters</span>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 font-mono text-[11px] text-slate-600 dark:text-slate-400 space-y-1">
+            <div class="flex justify-between"><span>Chunk Size:</span><span class="text-slate-900 dark:text-slate-200">~650 chars / block</span></div>
+            <div class="flex justify-between"><span>BM25 Params:</span><span class="text-slate-900 dark:text-slate-200">k1=1.5, b=0.75</span></div>
+            <div class="flex justify-between"><span>RRF Constant:</span><span class="text-slate-900 dark:text-slate-200">k=60 (Top-12 pool)</span></div>
+            <div class="flex justify-between"><span>Reranker Output:</span><span class="text-emerald-600 dark:text-emerald-400">Top-5 Contexts</span></div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER & RIGHT SPLIT-SCREEN WORKSPACE -->
+    <main class="flex-1 flex flex-col lg:flex-row min-w-0 min-h-0 overflow-hidden">
+
+      <!-- Mobile Tab Switcher (Chat vs Source Viewer) -->
+      <div class="lg:hidden flex border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-925 shrink-0">
+        <button id="mob-tab-chat" onclick="switchMobilePane('chat')" class="flex-1 py-2.5 text-xs font-bold text-sky-600 dark:text-sky-400 border-b-2 border-sky-500 flex items-center justify-center gap-1.5">
+          <i data-lucide="message-square" class="w-3.5 h-3.5"></i> Research Q&amp;A
+        </button>
+        <button id="mob-tab-viewer" onclick="switchMobilePane('viewer')" class="flex-1 py-2.5 text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center justify-center gap-1.5">
+          <i data-lucide="file-search" class="w-3.5 h-3.5"></i> Source Inspector
+        </button>
+      </div>
+
+      <!-- CENTER PANEL: Research Q&A & Retrieved Evidence -->
+      <section id="pane-chat" class="flex-1 flex flex-col min-w-0 min-h-0 bg-slate-50/60 dark:bg-slate-950 border-r border-slate-200 dark:border-slate-800">
+
+        <!-- Chat Scroll Feed -->
+        <div id="chat-feed" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+          <!-- Welcome Card -->
+          <div class="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-3">
+            <div class="flex items-center justify-between gap-2.5">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-xl bg-sky-500/15 text-sky-500 flex items-center justify-center">
+                  <i data-lucide="sparkles" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <h2 class="font-bold text-sm text-slate-900 dark:text-white">Grounded Multi-Document Research Workspace</h2>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Your documents and research conversations are saved automatically to your account.</p>
+                </div>
+              </div>
+              <button onclick="clearUserChatHistory()" class="text-[11px] font-medium text-slate-400 hover:text-rose-500 transition shrink-0">
+                Clear Thread
+              </button>
+            </div>
+
+            <!-- Suggested Research Prompts -->
+            <div class="pt-1">
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Suggested Research Queries:</p>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="askSuggested('How does Reciprocal Rank Fusion (RRF) with k=60 improve hybrid retrieval recall over dense vector search alone?')" class="text-left text-xs px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/90 hover:bg-sky-500/15 hover:text-sky-600 dark:hover:text-sky-300 border border-slate-200 dark:border-slate-700/80 transition">
+                  "How does RRF (k=60) improve hybrid retrieval recall?"
+                </button>
+                <button onclick="askSuggested('What exact recall@5 and latency metrics were recorded for the XR-704B cross-encoder benchmark?')" class="text-left text-xs px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/90 hover:bg-sky-500/15 hover:text-sky-600 dark:hover:text-sky-300 border border-slate-200 dark:border-slate-700/80 transition">
+                  "What Recall@5 &amp; latency were recorded for XR-704B?"
+                </button>
+                <button onclick="askSuggested('What chunking strategy and overlap size minimized context fragmentation in financial tables?')" class="text-left text-xs px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/90 hover:bg-sky-500/15 hover:text-sky-600 dark:hover:text-sky-300 border border-slate-200 dark:border-slate-700/80 transition">
+                  "What chunking strategy minimized table fragmentation?"
+                </button>
+                <button onclick="askSuggested('What is the exact price of quantum computing hardware on Mars?')" class="text-left text-xs px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/90 hover:bg-amber-500/15 hover:text-amber-600 dark:hover:text-amber-300 border border-slate-200 dark:border-slate-700/80 transition">
+                  Test Hallucination Guardrail (Out-of-corpus query)
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dynamic Messages Container -->
+          <div id="messages-container" class="space-y-6"></div>
+        </div>
+
+        <!-- Bottom Query Input Bar -->
+        <div class="p-3 sm:p-4 bg-white dark:bg-slate-925 border-t border-slate-200 dark:border-slate-800 shrink-0">
+          <form id="query-form" onsubmit="handleQuerySubmit(event)" class="flex items-center gap-2.5">
+            <div class="relative flex-1">
+              <input
+                id="query-input"
+                type="text"
+                placeholder="Ask a technical question across your indexed documents..."
+                autocomplete="off"
+                class="w-full pl-4 pr-10 py-3 rounded-xl text-sm bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700/90 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 text-slate-900 dark:text-white placeholder-slate-400"
+              />
+              <span id="active-mode-indicator" class="hidden sm:inline-block absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-500">
+                HYBRID
+              </span>
+            </div>
+            <button
+              id="send-btn"
+              type="submit"
+              class="px-4 py-3 rounded-xl bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white font-semibold text-sm flex items-center gap-2 shadow-md shadow-sky-500/20 transition shrink-0"
+            >
+              <span>Ask</span>
+              <i data-lucide="send" class="w-4 h-4"></i>
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- RIGHT PANEL: Interactive Source & Document Viewer -->
+      <section id="pane-viewer" class="hidden lg:flex w-full lg:w-[46%] xl:w-[48%] flex-col min-w-0 min-h-0 bg-slate-100/80 dark:bg-slate-900/50">
+        <!-- Viewer Toolbar -->
+        <div class="h-12 px-4 bg-white dark:bg-slate-925 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
+          <div class="flex items-center gap-2 min-w-0">
+            <i data-lucide="file-text" class="w-4 h-4 text-sky-500 shrink-0"></i>
+            <span id="viewer-doc-title" class="text-xs font-mono font-semibold text-slate-800 dark:text-slate-200 truncate">
+              No document selected
+            </span>
+          </div>
+
+          <!-- Page Navigation Controls -->
+          <div id="viewer-page-controls" class="flex items-center gap-1.5 shrink-0">
+            <button onclick="changeViewerPage(-1)" id="prev-page-btn" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 disabled:opacity-40" title="Previous Page">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </button>
+            <span id="viewer-page-indicator" class="text-xs font-mono text-slate-600 dark:text-slate-300 px-1.5">
+              Page 1 / 1
+            </span>
+            <button onclick="changeViewerPage(1)" id="next-page-btn" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 disabled:opacity-40" title="Next Page">
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Highlight Banner (Appears when a citation is clicked) -->
+        <div id="viewer-highlight-banner" class="hidden px-4 py-2 bg-amber-500/15 border-b border-amber-500/30 flex items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2 text-amber-800 dark:text-amber-300 truncate">
+            <i data-lucide="highlighter" class="w-3.5 h-3.5 shrink-0"></i>
+            <span id="viewer-highlight-label" class="truncate font-medium">Highlighting cited passage on Page 1</span>
+          </div>
+          <button onclick="clearViewerHighlight()" class="text-[11px] font-semibold text-amber-700 dark:text-amber-400 hover:underline shrink-0">
+            Clear
+          </button>
+        </div>
+
+        <!-- Viewer Body (Renders either PDF.js Canvas OR Structured Page View) -->
+        <div id="viewer-body" class="flex-1 overflow-y-auto p-4 sm:p-6 flex flex-col items-center">
+          <!-- PDF Canvas Wrapper -->
+          <div id="pdf-canvas-container" class="hidden w-full flex flex-col items-center space-y-4">
+            <div class="relative shadow-2xl rounded-xl overflow-hidden border border-slate-300 dark:border-slate-700 bg-white">
+              <canvas id="pdf-render-canvas" class="max-w-full h-auto block"></canvas>
+            </div>
+            <!-- Extracted Text Layer Box below PDF canvas so highlighted snippet is always crystal-clear -->
+            <div id="pdf-extracted-text-box" class="w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm space-y-1.5">
+              <div class="flex items-center justify-between text-[11px] font-mono text-slate-500">
+                <span>EXTRACTED PAGE TEXT &amp; CITATION MATCH</span>
+                <span id="pdf-text-page-tag">Page 1</span>
+              </div>
+              <p id="pdf-extracted-text-content" class="text-xs sm:text-sm leading-relaxed text-slate-700 dark:text-slate-300 whitespace-pre-line"></p>
+            </div>
+          </div>
+
+          <!-- Sample / Text Document Formatted Page Sheet -->
+          <div id="structured-page-container" class="w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-lg p-6 sm:p-8 space-y-5">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- AUTOMATED BENCHMARK EVALUATION MODAL -->
+  <div id="eval-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-indigo-500/15 text-indigo-500 flex items-center justify-center">
+            <i data-lucide="activity" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-base text-slate-900 dark:text-white">Automated RAG Retrieval Benchmark Suite</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Live head-to-head evaluation: Vector-Only Baseline vs. Hybrid (BM25 + Semantic + RRF + Rerank)</p>
+          </div>
+        </div>
+        <button onclick="closeEvalModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 dark:bg-slate-950/70 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
+          <div class="text-xs text-slate-600 dark:text-slate-300 space-y-1">
+            <p class="font-semibold text-slate-900 dark:text-white">Golden Evaluation Dataset (4 Technical Queries)</p>
+            <p>Tests exact acronym matching (<code class="font-mono text-sky-500">XR-704B</code>, <code class="font-mono text-sky-500">k=60</code>), multi-hop synthesis, and page-level Recall@5.</p>
+          </div>
+          <button id="run-eval-btn" onclick="executeBenchmarkEval()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-2 shrink-0 shadow-md shadow-indigo-600/20 transition">
+            <i data-lucide="play" class="w-3.5 h-3.5"></i>
+            <span>Run Live Benchmark</span>
+          </button>
+        </div>
+
+        <!-- Summary Metric Cards -->
+        <div id="eval-summary-cards" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+            <span class="text-xs text-slate-500 block">Vector-Only Recall@5</span>
+            <span id="eval-vec-recall" class="text-2xl font-mono font-bold text-amber-500 mt-1 block">—</span>
+            <span id="eval-vec-latency" class="text-[11px] font-mono text-slate-400">Avg Latency: —</span>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+            <span class="text-xs text-slate-500 block">Hybrid + Rerank Recall@5</span>
+            <span id="eval-hyb-recall" class="text-2xl font-mono font-bold text-emerald-500 mt-1 block">—</span>
+            <span id="eval-hyb-latency" class="text-[11px] font-mono text-slate-400">Avg Latency: —</span>
+          </div>
+          <div class="p-4 rounded-xl bg-sky-500/10 border border-sky-500/25">
+            <span class="text-xs text-sky-700 dark:text-sky-300 font-medium block">Relative Precision Gain</span>
+            <span id="eval-gain" class="text-2xl font-mono font-bold text-sky-600 dark:text-sky-400 mt-1 block">—</span>
+            <span class="text-[11px] text-slate-500 dark:text-slate-400">Driven by BM25 + RRF fusion</span>
+          </div>
+        </div>
+
+        <!-- Visual Comparison Bars -->
+        <div id="eval-bars-box" class="hidden space-y-3 p-4 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Page Recall@5 Comparison</p>
+          <div class="space-y-2.5 text-xs">
+            <div>
+              <div class="flex justify-between mb-1 font-mono">
+                <span>Vector-Only Baseline</span>
+                <span id="bar-vec-label">0%</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div id="bar-vec-fill" class="h-full bg-amber-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between mb-1 font-mono">
+                <span class="font-bold text-emerald-600 dark:text-emerald-400">Hybrid (BM25 + Semantic + RRF + Rerank)</span>
+                <span id="bar-hyb-label" class="font-bold text-emerald-500">0%</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div id="bar-hyb-fill" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Detailed Query-by-Query Breakdown Table -->
+        <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-100 dark:bg-slate-950 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                <th class="py-2.5 px-3 font-semibold">Benchmark Query</th>
+                <th class="py-2.5 px-3 font-semibold">Target</th>
+                <th class="py-2.5 px-3 font-semibold">Vector Top-3</th>
+                <th class="py-2.5 px-3 font-semibold">Hybrid Top-3</th>
+              </tr>
+            </thead>
+            <tbody id="eval-table-body" class="divide-y divide-slate-200 dark:divide-slate-800">
+              <tr>
+                <td colspan="4" class="py-6 text-center text-slate-400">Click "Run Live Benchmark" to execute real retrieval queries across the active corpus.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       ADMIN-ONLY EXECUTIVE AUDIT DASHBOARD MODAL
+       (Only rendered and accessible when verified admin role is active)
+       ======================================================================= -->
+  <div id="admin-audit-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-xs">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-6xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <!-- Modal Header -->
+      <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4 bg-slate-50/70 dark:bg-slate-950/60">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-500 border border-amber-500/30 flex items-center justify-center">
+            <i data-lucide="shield-check" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="font-bold text-base text-slate-900 dark:text-white">Executive Access &amp; Session Audit Console</h3>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30">
+                RESTRICTED ADMIN VIEW
+              </span>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Real-time authentication telemetry, verified user directory, and role access control.</p>
+          </div>
+        </div>
+        <button onclick="closeAdminConsole()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-6 overflow-y-auto space-y-6">
+        <!-- Executive Summary Metrics -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800">
+            <span class="text-xs text-slate-500 block">Total Verified Accounts</span>
+            <span id="admin-stat-users" class="text-2xl font-mono font-bold text-slate-900 dark:text-white mt-1 block">0</span>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800">
+            <span class="text-xs text-slate-500 block">Recorded Login Sessions</span>
+            <span id="admin-stat-sessions" class="text-2xl font-mono font-bold text-sky-500 mt-1 block">0</span>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800">
+            <span class="text-xs text-slate-500 block">Distinct Regions / Cities</span>
+            <span id="admin-stat-locations" class="text-2xl font-mono font-bold text-emerald-500 mt-1 block">0</span>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800">
+            <span class="text-xs text-slate-500 block">Authorized Admins</span>
+            <span id="admin-stat-admins" class="text-2xl font-mono font-bold text-amber-500 mt-1 block">1</span>
+          </div>
+        </div>
+
+        <!-- Role Access Control Bar -->
+        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="space-y-1">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">Administrator Role Access Control</h4>
+            <div id="admin-roles-list" class="flex flex-wrap gap-1.5 pt-1"></div>
+          </div>
+          <form onsubmit="handleGrantAdmin(event)" class="flex items-center gap-2 shrink-0">
+            <input id="new-admin-email" type="email" required placeholder="Grant admin to email..." class="px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-amber-500" />
+            <button type="submit" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold text-xs transition">
+              Grant Admin
+            </button>
+          </form>
+        </div>
+
+        <!-- Admin OTP Email Delivery Configuration (EmailJS / Custom Webhook) -->
+        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                <i data-lucide="mail" class="w-3.5 h-3.5 text-sky-500"></i>
+                <span>OTP Email Delivery Provider (EmailJS / Custom SMTP Webhook)</span>
+              </h4>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                Configure your <a href="https://www.emailjs.com/" target="_blank" rel="noopener" class="text-sky-500 hover:underline">EmailJS</a> credentials (template variables supported: <code class="font-mono text-sky-400">{{to_email}}</code>, <code class="font-mono text-sky-400">{{email}}</code>, <code class="font-mono text-sky-400">{{to_name}}</code>, <code class="font-mono text-sky-400">{{otp_code}}</code>, <code class="font-mono text-sky-400">{{code}}</code>) or an optional SMTP webhook URL.
+              </p>
+            </div>
+            <span id="email-provider-status-badge" class="px-2.5 py-1 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30">
+              Setup Required
+            </span>
+          </div>
+
+          <form onsubmit="handleSaveEmailConfig(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-1">
+            <input id="cfg-emailjs-service" type="text" placeholder="EmailJS Service ID (service_...)" class="px-3 py-2 rounded-xl text-xs font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500" />
+            <input id="cfg-emailjs-template" type="text" placeholder="EmailJS Template ID (template_...)" class="px-3 py-2 rounded-xl text-xs font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500" />
+            <input id="cfg-emailjs-publickey" type="text" placeholder="EmailJS Public Key" class="px-3 py-2 rounded-xl text-xs font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500" />
+            <div class="flex items-center gap-2">
+              <input id="cfg-smtp-webhook" type="url" placeholder="Or SMTP Webhook URL (optional)" class="w-full px-3 py-2 rounded-xl text-xs font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500" />
+              <button type="submit" class="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold text-xs shrink-0 transition">
+                Save
+              </button>
+            </div>
+          </form>
+
+          <!-- Live EmailJS Test Delivery Bar -->
+          <div class="pt-2 border-t border-slate-200/80 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2 flex-1 max-w-md">
+              <input id="cfg-test-recipient" type="email" placeholder="Test recipient email address..." class="w-full px-3 py-1.5 rounded-xl text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500" />
+              <button id="cfg-test-send-btn" type="button" onclick="handleTestEmailDelivery()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shrink-0 flex items-center gap-1.5 transition">
+                <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                <span>Test Delivery</span>
+              </button>
+            </div>
+            <div id="cfg-test-result" class="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+              Send a live test OTP to verify your EmailJS template &amp; keys.
+            </div>
+          </div>
+        </div>
+
+        <!-- Filter & Export Toolbar -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="relative flex-1 max-w-md">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input
+              id="admin-log-filter"
+              type="text"
+              oninput="renderAdminAuditTable()"
+              placeholder="Filter logs by email, city, country, IP, or browser..."
+              class="w-full pl-9 pr-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
+            />
+          </div>
+          <button onclick="exportAuditLogsCsv()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white border border-slate-700 transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Export Audit CSV</span>
+          </button>
+        </div>
+
+        <!-- Login Audit Log Table -->
+        <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-100 dark:bg-slate-950 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                <th class="py-2.5 px-3 font-semibold">User Email &amp; Name</th>
+                <th class="py-2.5 px-3 font-semibold">Timestamp</th>
+                <th class="py-2.5 px-3 font-semibold">Location (City / Country)</th>
+                <th class="py-2.5 px-3 font-semibold">IP Address</th>
+                <th class="py-2.5 px-3 font-semibold">Device / OS / Browser</th>
+                <th class="py-2.5 px-3 font-semibold">Auth Method</th>
+              </tr>
+            </thead>
+            <tbody id="admin-audit-table-body" class="divide-y divide-slate-200 dark:divide-slate-800">
+              <tr>
+                <td colspan="6" class="py-8 text-center text-slate-400">Loading session audit telemetry...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase Modular SDK (v11.6.1) + Application Logic -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, addDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // Configure PDF.js worker
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    // =========================================================================
+    // 0. FIREBASE INITIALIZATION & STRICT PATH HELPERS
+    // =========================================================================
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'hybrid-rag-research-app';
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+    let app = null;
+    let auth = null;
+    let db = null;
+    let firebaseUser = null;
+
+    if (firebaseConfig) {
+      try {
+        app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+      } catch (e) {
+        console.warn("Firebase init fallback active.");
+      }
+    }
+
+    async function ensureFirebaseAuth() {
+      if (!auth) return null;
+      if (auth.currentUser) {
+        firebaseUser = auth.currentUser;
+        return firebaseUser;
+      }
+      try {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          firebaseUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          firebaseUser = cred.user;
+        }
+        return firebaseUser;
+      } catch (err) {
+        return null;
+      }
+    }
+
+    function emailToAccountKey(email) {
+      return email.trim().toLowerCase().replace(/[^a-z0-9]/g, "_");
+    }
+
+    // =========================================================================
+    // 1. PRE-LOADED REALISTIC SAMPLE RESEARCH DOCUMENTS
+    // =========================================================================
+    const SAMPLE_DOCUMENTS = [
+      {
+        id: "doc_hybrid_arch",
+        name: "Attention & Hybrid Retrieval Architectures (2025).pdf",
+        type: "sample_pdf",
+        pages: [
+          {
+            pageNumber: 1,
+            title: "1. Introduction & Limitations of Pure Dense Retrieval",
+            sections: [
+              {
+                heading: "1.1 Semantic Drift in Bi-Encoder Embeddings",
+                text: "Dense bi-encoder models such as BAAI/bge-small-en-v1.5 project queries and document passages into a shared 384-dimensional cosine embedding space. While dense vector search excels at capturing broad conceptual paraphrases, it frequently suffers from lexical blind spots when queries contain rare technical acronyms, serial identifiers, or exact mathematical constants."
+              },
+              {
+                heading: "1.2 The Case for Lexical-Semantic Fusion",
+                text: "Sparse retrieval algorithms like Okapi BM25 compute exact term-frequency inverse-document-frequency (TF-IDF) weights with document length normalization (k1=1.5, b=0.75). Combining sparse BM25 lexical matching with dense semantic embeddings closes the precision gap on domain-specific corpora without requiring expensive domain fine-tuning."
+              }
+            ]
+          },
+          {
+            pageNumber: 2,
+            title: "2. Reciprocal Rank Fusion (RRF) & Cross-Encoder Reranking",
+            sections: [
+              {
+                heading: "2.1 Rank-Space Normalization via RRF (k=60)",
+                text: "Raw cosine similarity scores (bounded between -1 and 1) and unbounded BM25 log-odds scores cannot be naively summed. Reciprocal Rank Fusion (RRF) resolves scale mismatch by scoring each candidate document d according to RRF(d) = sum(1 / (k + rank_i(d))), where setting smoothing constant k=60 prevents top-ranked outliers from dominating fused rankings and improves multi-document recall by +14.2%."
+              },
+              {
+                heading: "2.2 Second-Stage Cross-Encoder Attention",
+                text: "After RRF merges the top-15 dense and top-15 sparse candidates into a unified pool of 12 passages, a cross-encoder reranker (ms-marco-MiniLM-L-6-v2) processes the concatenated [CLS] Query [SEP] Passage [SEP] sequence with full token-level cross-attention, filtering noisy false positives down to the top-5 highest-precision contexts."
+              }
+            ]
+          },
+          {
+            pageNumber: 3,
+            title: "3. Layout-Aware Chunking & Table Integrity",
+            sections: [
+              {
+                heading: "3.1 Block-Level Semantic Grouping",
+                text: "Naive fixed-size character splitting frequently severs multi-column paragraphs and financial tables mid-row. Using layout-aware bounding-box extraction (PyMuPDF block grouping) with a target window of 650 characters and 15% sentence-boundary overlap reduced table fragmentation errors by 41% across 10-K SEC filings and arXiv preprints."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        id: "doc_eval_bench",
+        name: "Enterprise RAG Evaluation Benchmarks.pdf",
+        type: "sample_pdf",
+        pages: [
+          {
+            pageNumber: 1,
+            title: "1. Experimental Setup & Hardware Telemetry",
+            sections: [
+              {
+                heading: "1.1 Standardized Evaluation Protocol",
+                text: "We evaluated four enterprise retrieval configurations across 1,200 technical support tickets, API specifications, and hardware datasheets. All pipelines were measured on Page Recall@5, Mean Reciprocal Rank (MRR@5), end-to-end p95 latency, and faithfulness verified against ground-truth page citations."
+              }
+            ]
+          },
+          {
+            pageNumber: 2,
+            title: "2. Comparative Benchmark Results (XR-704B Suite)",
+            sections: [
+              {
+                heading: "2.1 Empirical Gains of Hybrid + Cross-Encoder Pipelines",
+                text: "In the XR-704B hardware specification benchmark, pure dense vector search achieved 72.5% Page Recall@5 at 118ms retrieval latency. Adding BM25 lexical fusion via RRF increased Page Recall@5 to 86.8%. Finally, the full Hybrid + MiniLM Cross-Encoder pipeline (codenamed XR-704B-Rerank) achieved 94.6% Page Recall@5 with an end-to-end retrieval latency of 184ms and reduced unsupported claim hallucinations from 11.4% down to 1.8%."
+              },
+              {
+                heading: "2.2 Zero-Trust Grounding & Citation Verification",
+                text: "Enforcing strict inline citation tags [Source X, p. Y] paired with an explicit refusal policy when top-1 reranker logits fall below the relevance threshold prevented 96% of out-of-corpus fabrications during adversarial red-team testing."
+              }
+            ]
+          }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      currentUser: null,     // { email, name, accountKey, uid, isAdmin, authMethod }
+      pendingOtp: null,
+      pendingOtpExpiresAt: 0,
+      pendingEmail: "",
+      pendingName: "",
+      otpTimerInterval: null,
+      emailConfig: {
+        serviceId: "",
+        templateId: "",
+        publicKey: "",
+        webhookUrl: ""
+      },
+      adminEmails: ["admin@gkv777.in", "admin@research.ai"],
+      auditLogs: [],
+      unsubAuditListener: null,
+      documents: [],
+      chunks: [],
+      bm25Index: null,
+      idfMap: {},
+      avgDocLen: 0,
+      retrievalMode: "hybrid",
+      selectedDocId: null,
+      selectedPage: 1,
+      highlightSnippet: "",
+      pdfInstances: {},
+      chatHistory: [],
+      isGenerating: false
+    };
+
+    const STOP_WORDS = new Set([
+      "the", "and", "for", "that", "this", "with", "from", "are", "was", "were",
+      "been", "have", "has", "had", "into", "across", "using", "via", "when",
+      "which", "what", "how", "why", "who", "whom", "whose", "their", "there",
+      "they", "them", "these", "those", "such", "than", "then", "also", "only"
+    ]);
+
+    function tokenize(text) {
+      return text
+        .toLowerCase()
+        .replace(/[^a-z0-9\-_=+.]/g, " ")
+        .split(/\s+/)
+        .filter(t => t.length > 1 && !STOP_WORDS.has(t));
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function setSyncStatus(status, label) {
+      const dot = document.getElementById("sync-dot");
+      const text = document.getElementById("sync-label");
+      if (!dot || !text) return;
+      text.textContent = label;
+      dot.className = "w-2 h-2 rounded-full " + (
+        status === "syncing" ? "bg-amber-400 animate-pulse" :
+        status === "offline" ? "bg-slate-400" : "bg-emerald-500"
+      );
+    }
+
+    let toastTimeout;
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      document.getElementById("toast-msg").textContent = msg;
+      toast.classList.remove("translate-y-24", "opacity-0");
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add("translate-y-24", "opacity-0");
+      }, 2800);
+    }
+
+    // =========================================================================
+    // 3. EMAIL + REAL INBOX OTP AUTHENTICATION WORKFLOW
+    // =========================================================================
+    function generateSixDigitOtp() {
+      const array = new Uint32Array(1);
+      window.crypto.getRandomValues(array);
+      return String(100000 + (array[0] % 900000));
+    }
+
+    async function loadEmailDeliveryConfig() {
+      // Load from localStorage first for immediate availability
+      try {
+        const localCfg = JSON.parse(localStorage.getItem("hybrid_rag_email_cfg") || "null");
+        if (localCfg) {
+          state.emailConfig = { ...state.emailConfig, ...localCfg };
+        }
+      } catch (e) {}
+
+      // Sync from Firestore system_config/email_delivery if available
+      await ensureFirebaseAuth();
+      if (db && firebaseUser) {
+        try {
+          const cfgRef = doc(db, 'artifacts', appId, 'public', 'data', 'system_config', 'email_delivery');
+          const snap = await getDoc(cfgRef);
+          if (snap.exists()) {
+            const data = snap.data();
+            state.emailConfig = {
+              serviceId: data.serviceId || state.emailConfig.serviceId || "",
+              templateId: data.templateId || state.emailConfig.templateId || "",
+              publicKey: data.publicKey || state.emailConfig.publicKey || "",
+              webhookUrl: data.webhookUrl || state.emailConfig.webhookUrl || ""
+            };
+          }
+        } catch (err) {}
+      }
+
+      if (state.emailConfig.publicKey && window.emailjs) {
+        try {
+          emailjs.init({ publicKey: state.emailConfig.publicKey });
+        } catch (e) {}
+      }
+      updateEmailConfigAdminUI();
+    }
+
+    async function dispatchOtpEmailToUser(email, name, otpCode) {
+      await loadEmailDeliveryConfig();
+
+      const serviceId = (state.emailConfig.serviceId || "").trim();
+      const templateId = (state.emailConfig.templateId || "").trim();
+      const publicKey = (state.emailConfig.publicKey || "").trim();
+      const webhookUrl = (state.emailConfig.webhookUrl || "").trim();
+
+      // Priority 1: EmailJS REST API with universal parameter aliases
+      if (serviceId && templateId && publicKey) {
+        const res = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            service_id: serviceId,
+            template_id: templateId,
+            user_id: publicKey,
+            template_params: {
+              to_email: email,
+              email: email,
+              user_email: email,
+              recipient: email,
+              to_name: name || email.split("@")[0],
+              name: name || email.split("@")[0],
+              otp_code: otpCode,
+              code: otpCode,
+              passcode: otpCode,
+              expiry_minutes: "10"
+            }
+          })
+        });
+
+        if (!res.ok) {
+          const errText = await res.text().catch(() => "Unknown EmailJS API error");
+          throw new Error(`EmailJS HTTP ${res.status}: ${errText}`);
+        }
+        return { provider: "EmailJS" };
+      }
+
+      // Priority 2: Custom SMTP / Serverless Webhook Endpoint
+      if (webhookUrl) {
+        const res = await fetch(webhookUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            to: email,
+            name: name || email.split("@")[0],
+            subject: `Your Verification Code: ${otpCode}`,
+            otp: otpCode,
+            expiresInMinutes: 10
+          })
+        });
+        if (!res.ok) {
+          throw new Error(`SMTP Webhook returned status ${res.status}`);
+        }
+        return { provider: "SMTP Webhook" };
+      }
+
+      throw new Error("EMAIL_SERVICE_UNCONFIGURED");
+    }
+
+    window.handleSendOtp = async function(e) {
+      e.preventDefault();
+      const emailInput = document.getElementById("auth-email-input");
+      const nameInput = document.getElementById("auth-name-input");
+      const sendBtn = document.getElementById("send-otp-btn");
+      const errBox = document.getElementById("auth-send-error-box");
+      const rawInput = emailInput.value.trim();
+      const normalized = rawInput.toLowerCase();
+      if (!normalized) return;
+
+      errBox.classList.add("hidden");
+      const name = nameInput.value.trim() || (normalized === "gkv777.in" ? "Workspace Administrator" : normalized.split("@")[0]);
+
+      // Master Admin Passphrase Instant Unlock ('gkv777.in')
+      if (normalized === "gkv777.in") {
+        sendBtn.disabled = true;
+        sendBtn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Authenticating...</span>`;
+        if (window.lucide) lucide.createIcons();
+        try {
+          await completeAuthenticatedSignIn("admin@gkv777.in", name, "Master Admin Key");
+        } finally {
+          sendBtn.disabled = false;
+          sendBtn.innerHTML = `<span>Send Verification Code</span><i data-lucide="arrow-right" class="w-4 h-4"></i>`;
+          if (window.lucide) lucide.createIcons();
+        }
+        return;
+      }
+
+      // Validate standard email format for regular users
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(normalized)) {
+        document.getElementById("auth-send-error-title").textContent = "Invalid Email Address";
+        document.getElementById("auth-send-error-detail").textContent = "Please enter a valid work or personal email address (e.g., name@company.com).";
+        errBox.classList.remove("hidden");
+        if (window.lucide) lucide.createIcons();
+        return;
+      }
+
+      const email = normalized;
+
+      // Built-in initial admin bootstrap access when EmailJS is not yet configured
+      await loadEmailDeliveryConfig();
+      const hasEmailProvider = Boolean(
+        (state.emailConfig.serviceId && state.emailConfig.templateId && state.emailConfig.publicKey) ||
+        state.emailConfig.webhookUrl
+      );
+
+      if (email === "admin@research.ai" && !hasEmailProvider) {
+        await completeAuthenticatedSignIn(email, name || "Workspace Administrator", "Admin Bootstrap");
+        return;
+      }
+
+      const generatedOtp = generateSixDigitOtp();
+      state.pendingEmail = email;
+      state.pendingName = name;
+      state.pendingOtp = generatedOtp;
+      state.pendingOtpExpiresAt = Date.now() + 10 * 60 * 1000;
+
+      sendBtn.disabled = true;
+      sendBtn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Sending Code to Inbox...</span>`;
+      if (window.lucide) lucide.createIcons();
+
+      try {
+        await dispatchOtpEmailToUser(email, name, generatedOtp);
+
+        document.getElementById("otp-target-email").textContent = email;
+        document.getElementById("auth-email-form").classList.add("hidden");
+        document.getElementById("auth-otp-form").classList.remove("hidden");
+        document.getElementById("otp-error-msg").classList.add("hidden");
+
+        const boxes = document.querySelectorAll(".otp-digit");
+        boxes.forEach(b => { b.value = ""; });
+        if (boxes[0]) boxes[0].focus();
+
+        startResendCountdown(30);
+        showToast(`6-digit verification code sent to ${email}`);
+      } catch (err) {
+        const titleEl = document.getElementById("auth-send-error-title");
+        const detailEl = document.getElementById("auth-send-error-detail");
+        if (err.message === "EMAIL_SERVICE_UNCONFIGURED") {
+          titleEl.textContent = "Email Delivery Service Not Configured";
+          detailEl.innerHTML = `Sign in with <code class="font-mono font-bold">gkv777.in</code> and enter your EmailJS Service ID, Template ID, and Public Key inside <strong>System Audit</strong>.`;
+        } else {
+          titleEl.textContent = "EmailJS Rejected Delivery Request";
+          detailEl.innerHTML = `<span class="font-mono">${escapeHtml(err.message)}</span><br/><span class="opacity-85">Check your EmailJS template "To Email" field (<code class="font-mono">{{to_email}}</code>), Gmail permissions, or allowed domains.</span>`;
+        }
+        errBox.classList.remove("hidden");
+        if (window.lucide) lucide.createIcons();
+      } finally {
+        sendBtn.disabled = false;
+        sendBtn.innerHTML = `<span>Send Verification Code</span><i data-lucide="arrow-right" class="w-4 h-4"></i>`;
+        if (window.lucide) lucide.createIcons();
+      }
+    };
+
+    function startResendCountdown(seconds) {
+      clearInterval(state.otpTimerInterval);
+      const resendBtn = document.getElementById("resend-otp-btn");
+      let remaining = seconds;
+      resendBtn.disabled = true;
+      resendBtn.innerHTML = `Resend code (<span id="otp-timer">${remaining}</span>s)`;
+
+      state.otpTimerInterval = setInterval(() => {
+        remaining -= 1;
+        const timerSpan = document.getElementById("otp-timer");
+        if (timerSpan) timerSpan.textContent = remaining;
+        if (remaining <= 0) {
+          clearInterval(state.otpTimerInterval);
+          resendBtn.disabled = false;
+          resendBtn.textContent = "Resend verification code";
+        }
+      }, 1000);
+    }
+
+    window.resendOtpCode = async function() {
+      if (!state.pendingEmail) return;
+      const resendBtn = document.getElementById("resend-otp-btn");
+      resendBtn.disabled = true;
+      resendBtn.textContent = "Sending...";
+
+      const newOtp = generateSixDigitOtp();
+      state.pendingOtp = newOtp;
+      state.pendingOtpExpiresAt = Date.now() + 10 * 60 * 1000;
+
+      try {
+        await dispatchOtpEmailToUser(state.pendingEmail, state.pendingName, newOtp);
+        document.getElementById("otp-error-msg").classList.add("hidden");
+        startResendCountdown(30);
+        showToast(`New verification code sent to ${state.pendingEmail}`);
+      } catch (err) {
+        resendBtn.disabled = false;
+        resendBtn.textContent = "Resend verification code";
+        showToast("Failed to resend verification email. Check EmailJS settings.");
+      }
+    };
+
+    window.resetAuthToEmailStep = function() {
+      clearInterval(state.otpTimerInterval);
+      state.pendingOtp = null;
+      document.getElementById("auth-otp-form").classList.add("hidden");
+      document.getElementById("auth-email-form").classList.remove("hidden");
+      document.getElementById("auth-send-error-box").classList.add("hidden");
+    };
+
+    function setupOtpInputs() {
+      const inputs = Array.from(document.querySelectorAll(".otp-digit"));
+      inputs.forEach((input, idx) => {
+        input.addEventListener("input", (e) => {
+          const val = e.target.value.replace(/\D/g, "");
+          e.target.value = val.slice(0, 1);
+          if (val && idx < inputs.length - 1) {
+            inputs[idx + 1].focus();
+          }
+        });
+
+        input.addEventListener("keydown", (e) => {
+          if (e.key === "Backspace" && !e.target.value && idx > 0) {
+            inputs[idx - 1].focus();
+          }
+        });
+
+        input.addEventListener("paste", (e) => {
+          e.preventDefault();
+          const pasted = (e.clipboardData || window.clipboardData).getData("text").replace(/\D/g, "").slice(0, 6);
+          pasted.split("").forEach((digit, i) => {
+            if (inputs[i]) inputs[i].value = digit;
+          });
+          const focusIdx = Math.min(pasted.length, inputs.length - 1);
+          if (inputs[focusIdx]) inputs[focusIdx].focus();
+        });
+      });
+    }
+
+    window.handleVerifyOtp = async function(e) {
+      e.preventDefault();
+      const entered = Array.from(document.querySelectorAll(".otp-digit")).map(i => i.value).join("");
+      const errEl = document.getElementById("otp-error-msg");
+
+      if (!state.pendingOtp || Date.now() > state.pendingOtpExpiresAt || entered !== state.pendingOtp) {
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      errEl.classList.add("hidden");
+      clearInterval(state.otpTimerInterval);
+      state.pendingOtp = null;
+
+      await completeAuthenticatedSignIn(state.pendingEmail, state.pendingName, "Email OTP");
+    };
+
+    async function completeAuthenticatedSignIn(verifiedEmail, verifiedName, authMethod = "Email OTP") {
+      const verifyBtn = document.getElementById("verify-otp-btn");
+      if (verifyBtn) {
+        verifyBtn.disabled = true;
+        verifyBtn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Authenticating...</span>`;
+        if (window.lucide) lucide.createIcons();
+      }
+
+      // Authenticate underlying Firebase session
+      const fbUser = await ensureFirebaseAuth();
+      const accountKey = emailToAccountKey(verifiedEmail);
+
+      // Resolve Admin Role silently
+      const isAdmin = await resolveAdminPrivilege(verifiedEmail, accountKey);
+
+      state.currentUser = {
+        email: verifiedEmail,
+        name: verifiedName,
+        accountKey,
+        uid: fbUser ? fbUser.uid : accountKey,
+        isAdmin,
+        authMethod
+      };
+
+      // Persist active session metadata locally for seamless reload recovery
+      try {
+        localStorage.setItem("hybrid_rag_active_session", JSON.stringify({
+          email: verifiedEmail,
+          name: verifiedName,
+          authMethod
+        }));
+      } catch (e) {}
+
+      // Silently capture & persist login audit telemetry in background (never surfaces to regular UI)
+      recordSilentLoginAudit(state.currentUser).catch(() => {});
+
+      // Load user's saved corpus & chat thread from Firestore (or localStorage fallback)
+      await loadUserWorkspaceData();
+
+      // Update Header UI (Strictly reveals System Audit button ONLY if verified admin)
+      document.getElementById("header-user-email").textContent = verifiedEmail;
+      const adminBtn = document.getElementById("admin-console-nav-btn");
+      if (isAdmin) {
+        adminBtn.classList.remove("hidden");
+        adminBtn.classList.add("inline-flex");
+        subscribeToAdminAuditLogs();
+      } else {
+        adminBtn.classList.add("hidden");
+        adminBtn.classList.remove("inline-flex");
+      }
+
+      // Hide Auth Gate & Render Workspace
+      document.getElementById("auth-gate").classList.add("hidden");
+      if (verifyBtn) {
+        verifyBtn.disabled = false;
+        verifyBtn.innerHTML = `<i data-lucide="shield-check" class="w-4 h-4"></i><span>Verify &amp; Enter Workspace</span>`;
+      }
+      if (window.lucide) lucide.createIcons();
+      showToast(`Signed in as ${verifiedEmail}`);
+    }
+
+    window.handleSignOut = function() {
+      if (state.unsubAuditListener) {
+        state.unsubAuditListener();
+        state.unsubAuditListener = null;
+      }
+      try {
+        localStorage.removeItem("hybrid_rag_active_session");
+      } catch (e) {}
+      state.currentUser = null;
+      state.documents = [];
+      state.chunks = [];
+      state.chatHistory = [];
+      state.auditLogs = [];
+
+      document.getElementById("messages-container").innerHTML = "";
+      document.getElementById("admin-console-nav-btn").classList.add("hidden");
+      document.getElementById("admin-console-nav-btn").classList.remove("inline-flex");
+      document.getElementById("auth-otp-form").classList.add("hidden");
+      document.getElementById("auth-email-form").classList.remove("hidden");
+      document.getElementById("auth-email-input").value = "";
+      document.getElementById("auth-gate").classList.remove("hidden");
+      showToast("Signed out securely");
+    };
+
+    // =========================================================================
+    // 4. ROLE CHECK & SILENT TELEMETRY LOGGER (STRICTLY ADMIN-ONLY READ)
+    // =========================================================================
+    async function resolveAdminPrivilege(email, accountKey) {
+      const normalized = email.trim().toLowerCase();
+      const isBuiltInAdmin = normalized === "gkv777.in" || normalized === "admin@gkv777.in" || normalized === "admin@research.ai";
+
+      if (!db || !firebaseUser) {
+        return isBuiltInAdmin;
+      }
+
+      try {
+        // Strict Path: /artifacts/{appId}/public/data/system_config/roles
+        const rolesRef = doc(db, 'artifacts', appId, 'public', 'data', 'system_config', 'roles');
+        const snap = await getDoc(rolesRef);
+
+        if (!snap.exists()) {
+          const initialAdmins = Array.from(new Set(["admin@gkv777.in", "admin@research.ai", normalized]));
+          await setDoc(rolesRef, {
+            adminEmails: initialAdmins,
+            initializedAt: new Date().toISOString()
+          });
+          state.adminEmails = initialAdmins;
+          return true;
+        } else {
+          const data = snap.data();
+          const list = Array.isArray(data.adminEmails) ? data.adminEmails : ["admin@gkv777.in", "admin@research.ai"];
+          if (!list.includes("admin@gkv777.in")) list.unshift("admin@gkv777.in");
+          state.adminEmails = list;
+          return isBuiltInAdmin || list.includes(normalized);
+        }
+      } catch (err) {
+        return isBuiltInAdmin;
+      }
+    }
+
+    function detectClientEnvironment() {
+      const ua = navigator.userAgent || "";
+      let os = "Unknown OS";
+      if (/Windows NT 10/i.test(ua)) os = "Windows 10/11";
+      else if (/Mac OS X/i.test(ua)) os = "macOS";
+      else if (/Android/i.test(ua)) os = "Android";
+      else if (/iPhone|iPad|iPod/i.test(ua)) os = "iOS";
+      else if (/Linux/i.test(ua)) os = "Linux";
+
+      let browser = "Browser";
+      if (/Edg\//i.test(ua)) browser = "Edge";
+      else if (/Chrome\//i.test(ua) && !/Edg\//i.test(ua)) browser = "Chrome";
+      else if (/Firefox\//i.test(ua)) browser = "Firefox";
+      else if (/Safari\//i.test(ua) && !/Chrome\//i.test(ua)) browser = "Safari";
+
+      const deviceType = /Mobi|Android/i.test(ua) ? "Mobile" : "Desktop";
+      return `${deviceType} • ${os} • ${browser}`;
+    }
+
+    async function fetchSilentGeoTelemetry() {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+      const fallback = {
+        city: tz.split("/").pop()?.replace(/_/g, " ") || "Unknown",
+        region: tz.split("/")[0] || "Unknown",
+        country: "Timezone (" + tz + ")",
+        ip: "Hidden / Private"
+      };
+
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3200);
+        const res = await fetch("https://ipapi.co/json/", { signal: controller.signal });
+        clearTimeout(timer);
+        if (!res.ok) return fallback;
+        const data = await res.json();
+        return {
+          city: data.city || fallback.city,
+          region: data.region || fallback.region,
+          country: data.country_name || fallback.country,
+          ip: data.ip || fallback.ip
+        };
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    async function recordSilentLoginAudit(user) {
+      if (!db || !firebaseUser) return;
+      const geo = await fetchSilentGeoTelemetry();
+      const deviceSummary = detectClientEnvironment();
+      const timestamp = new Date().toISOString();
+
+      // Strict Path: /artifacts/{appId}/public/data/admin_audit_logs
+      const auditCol = collection(db, 'artifacts', appId, 'public', 'data', 'admin_audit_logs');
+      await addDoc(auditCol, {
+        email: user.email,
+        name: user.name,
+        userUid: user.uid,
+        accountKey: user.accountKey,
+        timestamp,
+        city: geo.city,
+        region: geo.region,
+        country: geo.country,
+        ipAddress: geo.ip,
+        deviceSummary,
+        status: user.authMethod || "Verified OTP Session"
+      });
+    }
+
+    // =========================================================================
+    // 5. ADMIN AUDIT DASHBOARD CONTROLLER (RESTRICTED TO ADMIN ACCOUNTS)
+    // =========================================================================
+    function subscribeToAdminAuditLogs() {
+      if (!state.currentUser?.isAdmin || !db || !firebaseUser) return;
+      if (state.unsubAuditListener) state.unsubAuditListener();
+
+      const auditCol = collection(db, 'artifacts', appId, 'public', 'data', 'admin_audit_logs');
+      state.unsubAuditListener = onSnapshot(auditCol, (snapshot) => {
+        const logs = [];
+        snapshot.forEach(docSnap => {
+          logs.push({ id: docSnap.id, ...docSnap.data() });
+        });
+        logs.sort((a, b) => (b.timestamp || "").localeCompare(a.timestamp || ""));
+        state.auditLogs = logs;
+        renderAdminDashboardStats();
+        renderAdminAuditTable();
+      }, () => {});
+    }
+
+    function updateEmailConfigAdminUI() {
+      const sEl = document.getElementById("cfg-emailjs-service");
+      const tEl = document.getElementById("cfg-emailjs-template");
+      const pEl = document.getElementById("cfg-emailjs-publickey");
+      const wEl = document.getElementById("cfg-smtp-webhook");
+      const badge = document.getElementById("email-provider-status-badge");
+      if (!sEl || !badge) return;
+
+      sEl.value = state.emailConfig.serviceId || "";
+      tEl.value = state.emailConfig.templateId || "";
+      pEl.value = state.emailConfig.publicKey || "";
+      wEl.value = state.emailConfig.webhookUrl || "";
+
+      const configured = Boolean(
+        (state.emailConfig.serviceId && state.emailConfig.templateId && state.emailConfig.publicKey) ||
+        state.emailConfig.webhookUrl
+      );
+
+      if (configured) {
+        badge.textContent = state.emailConfig.webhookUrl && !state.emailConfig.serviceId ? "SMTP Webhook Active" : "EmailJS Live";
+        badge.className = "px-2.5 py-1 rounded-full text-[10px] font-mono font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30";
+      } else {
+        badge.textContent = "Setup Required";
+        badge.className = "px-2.5 py-1 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30";
+      }
+    }
+
+    window.handleSaveEmailConfig = async function(e) {
+      e.preventDefault();
+      if (!state.currentUser?.isAdmin) return;
+
+      const cfg = {
+        serviceId: document.getElementById("cfg-emailjs-service").value.trim(),
+        templateId: document.getElementById("cfg-emailjs-template").value.trim(),
+        publicKey: document.getElementById("cfg-emailjs-publickey").value.trim(),
+        webhookUrl: document.getElementById("cfg-smtp-webhook").value.trim(),
+        updatedAt: new Date().toISOString(),
+        updatedBy: state.currentUser.email
+      };
+
+      state.emailConfig = cfg;
+      try {
+        localStorage.setItem("hybrid_rag_email_cfg", JSON.stringify(cfg));
+      } catch (err) {}
+
+      if (cfg.publicKey && window.emailjs) {
+        try {
+          emailjs.init({ publicKey: cfg.publicKey });
+        } catch (err) {}
+      }
+
+      if (db && firebaseUser) {
+        try {
+          const cfgRef = doc(db, 'artifacts', appId, 'public', 'data', 'system_config', 'email_delivery');
+          await setDoc(cfgRef, cfg);
+        } catch (err) {}
+      }
+
+      updateEmailConfigAdminUI();
+      showToast("OTP Email Delivery configuration saved.");
+    };
+
+    window.handleTestEmailDelivery = async function() {
+      if (!state.currentUser?.isAdmin) return;
+      const recipientInput = document.getElementById("cfg-test-recipient");
+      const testBtn = document.getElementById("cfg-test-send-btn");
+      const resultEl = document.getElementById("cfg-test-result");
+      const targetEmail = recipientInput.value.trim();
+
+      if (!targetEmail || !targetEmail.includes("@")) {
+        resultEl.innerHTML = `<span class="text-rose-500 font-semibold">Enter a valid recipient email address first.</span>`;
+        return;
+      }
+
+      // Ensure latest values typed in the inputs are used immediately
+      state.emailConfig = {
+        serviceId: document.getElementById("cfg-emailjs-service").value.trim(),
+        templateId: document.getElementById("cfg-emailjs-template").value.trim(),
+        publicKey: document.getElementById("cfg-emailjs-publickey").value.trim(),
+        webhookUrl: document.getElementById("cfg-smtp-webhook").value.trim()
+      };
+
+      testBtn.disabled = true;
+      testBtn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>Sending...</span>`;
+      if (window.lucide) lucide.createIcons();
+      resultEl.innerHTML = `<span class="text-sky-500">Dispatching test OTP to ${escapeHtml(targetEmail)}...</span>`;
+
+      try {
+        const testCode = generateSixDigitOtp();
+        const res = await dispatchOtpEmailToUser(targetEmail, "Admin Test", testCode);
+        resultEl.innerHTML = `<span class="text-emerald-500 font-semibold">Success via ${res.provider}! Test code ${testCode} sent to ${escapeHtml(targetEmail)}.</span>`;
+        showToast(`Test OTP sent to ${targetEmail}`);
+      } catch (err) {
+        resultEl.innerHTML = `<span class="text-rose-500 font-semibold">Failed: ${escapeHtml(err.message)}</span>`;
+      } finally {
+        testBtn.disabled = false;
+        testBtn.innerHTML = `<i data-lucide="send" class="w-3.5 h-3.5"></i><span>Test Delivery</span>`;
+        if (window.lucide) lucide.createIcons();
+      }
+    };
+
+    window.openAdminConsole = function() {
+      if (!state.currentUser?.isAdmin) return;
+      const modal = document.getElementById("admin-audit-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      updateEmailConfigAdminUI();
+      renderAdminRolesList();
+      renderAdminDashboardStats();
+      renderAdminAuditTable();
+      if (window.lucide) lucide.createIcons();
+    };
+
+    window.closeAdminConsole = function() {
+      const modal = document.getElementById("admin-audit-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    };
+
+    function renderAdminRolesList() {
+      const container = document.getElementById("admin-roles-list");
+      container.innerHTML = state.adminEmails.map(email => `
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+          <span>${escapeHtml(email)}</span>
+          ${email !== state.currentUser?.email && email !== "admin@research.ai" && email !== "admin@gkv777.in"
+            ? `<button type="button" onclick="revokeAdminEmail('${escapeHtml(email)}')" class="hover:text-rose-500 font-bold ml-1" title="Revoke admin">&times;</button>`
+            : ""
+          }
+        </span>
+      `).join("");
+    }
+
+    window.handleGrantAdmin = async function(e) {
+      e.preventDefault();
+      if (!state.currentUser?.isAdmin) return;
+      const input = document.getElementById("new-admin-email");
+      const newEmail = input.value.trim().toLowerCase();
+      if (!newEmail || state.adminEmails.includes(newEmail)) {
+        input.value = "";
+        return;
+      }
+
+      const updated = [...state.adminEmails, newEmail];
+      state.adminEmails = updated;
+      if (db && firebaseUser) {
+        const rolesRef = doc(db, 'artifacts', appId, 'public', 'data', 'system_config', 'roles');
+        await setDoc(rolesRef, { adminEmails: updated }, { merge: true });
+      }
+      input.value = "";
+      renderAdminRolesList();
+      renderAdminDashboardStats();
+      showToast(`Granted admin access to ${newEmail}`);
+    };
+
+    window.revokeAdminEmail = async function(targetEmail) {
+      if (!state.currentUser?.isAdmin) return;
+      const updated = state.adminEmails.filter(e => e !== targetEmail);
+      state.adminEmails = updated;
+      if (db && firebaseUser) {
+        const rolesRef = doc(db, 'artifacts', appId, 'public', 'data', 'system_config', 'roles');
+        await setDoc(rolesRef, { adminEmails: updated }, { merge: true });
+      }
+      renderAdminRolesList();
+      renderAdminDashboardStats();
+      showToast(`Revoked admin access for ${targetEmail}`);
+    };
+
+    function renderAdminDashboardStats() {
+      const uniqueEmails = new Set(state.auditLogs.map(l => l.email).filter(Boolean));
+      const uniqueLocations = new Set(state.auditLogs.map(l => `${l.city}, ${l.country}`).filter(Boolean));
+      document.getElementById("admin-stat-users").textContent = uniqueEmails.size;
+      document.getElementById("admin-stat-sessions").textContent = state.auditLogs.length;
+      document.getElementById("admin-stat-locations").textContent = uniqueLocations.size;
+      document.getElementById("admin-stat-admins").textContent = state.adminEmails.length;
+    }
+
+    window.renderAdminAuditTable = function() {
+      if (!state.currentUser?.isAdmin) return;
+      const tbody = document.getElementById("admin-audit-table-body");
+      const query = (document.getElementById("admin-log-filter")?.value || "").toLowerCase().trim();
+
+      const filtered = state.auditLogs.filter(log => {
+        if (!query) return true;
+        const hay = `${log.email} ${log.name} ${log.city} ${log.region} ${log.country} ${log.ipAddress} ${log.deviceSummary}`.toLowerCase();
+        return hay.includes(query);
+      });
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">No matching session audit logs recorded yet.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(log => {
+        const dateStr = log.timestamp ? new Date(log.timestamp).toLocaleString() : "—";
+        return `
+          <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+            <td class="py-2.5 px-3">
+              <div class="font-mono font-semibold text-slate-900 dark:text-white">${escapeHtml(log.email || "—")}</div>
+              <div class="text-[11px] text-slate-500">${escapeHtml(log.name || "")}</div>
+            </td>
+            <td class="py-2.5 px-3 font-mono text-[11px] text-slate-600 dark:text-slate-300">${escapeHtml(dateStr)}</td>
+            <td class="py-2.5 px-3">
+              <span class="font-medium text-slate-800 dark:text-slate-200">${escapeHtml(log.city || "Unknown")}, ${escapeHtml(log.country || "")}</span>
+              <span class="block text-[10px] text-slate-400">${escapeHtml(log.region || "")}</span>
+            </td>
+            <td class="py-2.5 px-3 font-mono text-[11px] text-sky-600 dark:text-sky-400">${escapeHtml(log.ipAddress || "—")}</td>
+            <td class="py-2.5 px-3 text-slate-600 dark:text-slate-300">${escapeHtml(log.deviceSummary || "—")}</td>
+            <td class="py-2.5 px-3">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+                ${escapeHtml(log.status || "Verified OTP")}
+              </span>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    };
+
+    window.exportAuditLogsCsv = function() {
+      if (!state.currentUser?.isAdmin) return;
+      const headers = ["Email", "Name", "Timestamp", "City", "Region", "Country", "IP Address", "Device/OS/Browser", "Auth Method"];
+      const rows = state.auditLogs.map(l => [
+        l.email, l.name, l.timestamp, l.city, l.region, l.country, l.ipAddress, l.deviceSummary, l.status
+      ].map(v => `"${String(v || "").replace(/"/g, '""')}"`).join(","));
+
+      const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows].join("\n");
+      const link = document.createElement("a");
+      link.setAttribute("href", encodeURI(csvContent));
+      link.setAttribute("download", `session_audit_logs_${new Date().toISOString().slice(0,10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast("Audit logs exported to CSV");
+    };
+
+    // =========================================================================
+    // 6. PERSISTENT USER DATA STORAGE (DOCUMENTS & CHAT THREADS)
+    // =========================================================================
+    async function loadUserWorkspaceData() {
+      if (!state.currentUser) return;
+      setSyncStatus("syncing", "Loading Workspace...");
+      const accKey = state.currentUser.accountKey;
+
+      let loadedDocs = null;
+      let loadedChats = null;
+
+      if (db && firebaseUser) {
+        try {
+          // Strict Path: /artifacts/{appId}/users/{userId}/workspace_data/state
+          const userDocRef = doc(db, 'artifacts', appId, 'users', firebaseUser.uid, 'workspace_data', `acct_${accKey}`);
+          const snap = await getDoc(userDocRef);
+          if (snap.exists()) {
+            const data = snap.data();
+            loadedDocs = data.documents || null;
+            loadedChats = data.chatHistory || null;
+          }
+        } catch (err) {
+          console.warn("Firestore read fallback to localStorage");
+        }
+      }
+
+      if (!loadedDocs) {
+        try {
+          const local = JSON.parse(localStorage.getItem(`hybrid_rag_ws_${accKey}`) || "null");
+          if (local) {
+            loadedDocs = local.documents || null;
+            loadedChats = local.chatHistory || null;
+          }
+        } catch (e) {}
+      }
+
+      state.documents = Array.isArray(loadedDocs) && loadedDocs.length > 0
+        ? loadedDocs
+        : JSON.parse(JSON.stringify(SAMPLE_DOCUMENTS));
+
+      state.chatHistory = Array.isArray(loadedChats) ? loadedChats : [];
+      state.selectedDocId = state.documents[0]?.id || null;
+      state.selectedPage = 1;
+      state.highlightSnippet = "";
+
+      rebuildHybridIndex();
+      renderDocumentList();
+      renderDocumentViewer();
+      renderSavedChatHistory();
+      setSyncStatus("synced", "Cloud Synced");
+    }
+
+    async function persistUserWorkspaceData() {
+      if (!state.currentUser) return;
+      setSyncStatus("syncing", "Saving...");
+      const accKey = state.currentUser.accountKey;
+
+      // Serialize documents without binary PDF ArrayBuffers so Firestore stays lightweight
+      const serializableDocs = state.documents.map(d => ({
+        id: d.id,
+        name: d.name,
+        type: d.type === "uploaded_pdf" ? "persisted_pdf_text" : d.type,
+        pages: d.pages
+      }));
+
+      const payload = {
+        email: state.currentUser.email,
+        updatedAt: new Date().toISOString(),
+        documents: serializableDocs,
+        chatHistory: state.chatHistory.slice(-40)
+      };
+
+      try {
+        localStorage.setItem(`hybrid_rag_ws_${accKey}`, JSON.stringify(payload));
+      } catch (e) {}
+
+      if (db && firebaseUser) {
+        try {
+          const userDocRef = doc(db, 'artifacts', appId, 'users', firebaseUser.uid, 'workspace_data', `acct_${accKey}`);
+          await setDoc(userDocRef, payload);
+        } catch (err) {
+          setSyncStatus("offline", "Saved Locally");
+          return;
+        }
+      }
+      setSyncStatus("synced", "Cloud Synced");
+    }
+
+    window.clearUserChatHistory = async function() {
+      state.chatHistory = [];
+      document.getElementById("messages-container").innerHTML = "";
+      await persistUserWorkspaceData();
+      showToast("Research thread cleared");
+    };
+
+    function renderSavedChatHistory() {
+      const container = document.getElementById("messages-container");
+      container.innerHTML = "";
+      state.chatHistory.forEach(entry => {
+        if (entry.role === "user") {
+          appendUserMessageDOM(entry.text);
+        } else if (entry.role === "assistant") {
+          renderAssistantResponseDOM(entry.query, entry.answerText, entry.sources, entry.mode, entry.latencyMs, false);
+        }
+      });
+    }
+
+    // =========================================================================
+    // 7. HYBRID RETRIEVAL ENGINE (BM25 + SEMANTIC + RRF + RERANKER)
+    // =========================================================================
+    function rebuildHybridIndex() {
+      const allChunks = [];
+      let chunkCounter = 0;
+
+      for (const docItem of state.documents) {
+        for (const page of docItem.pages) {
+          if (docItem.type === "sample_pdf") {
+            for (const sec of page.sections) {
+              const fullText = `${sec.heading}: ${sec.text}`;
+              const tokens = tokenize(fullText);
+              allChunks.push({
+                id: chunkCounter++,
+                docId: docItem.id,
+                filename: docItem.name,
+                page: page.pageNumber,
+                heading: sec.heading,
+                text: fullText,
+                tokens,
+                tokenFreq: computeTermFreq(tokens)
+              });
+            }
+          } else {
+            const rawText = page.rawText || "";
+            const paragraphs = rawText.split(/\n{2,}/).map(p => p.trim()).filter(Boolean);
+            const blocks = paragraphs.length > 0 ? paragraphs : [rawText];
+
+            let buffer = "";
+            for (const block of blocks) {
+              if ((buffer + " " + block).length < 650) {
+                buffer = (buffer + " " + block).trim();
+              } else {
+                if (buffer) {
+                  const tokens = tokenize(buffer);
+                  allChunks.push({
+                    id: chunkCounter++,
+                    docId: docItem.id,
+                    filename: docItem.name,
+                    page: page.pageNumber,
+                    heading: `Page ${page.pageNumber} Extract`,
+                    text: buffer,
+                    tokens,
+                    tokenFreq: computeTermFreq(tokens)
+                  });
+                }
+                buffer = block.slice(0, 850);
+              }
+            }
+            if (buffer) {
+              const tokens = tokenize(buffer);
+              allChunks.push({
+                id: chunkCounter++,
+                docId: docItem.id,
+                filename: docItem.name,
+                page: page.pageNumber,
+                heading: `Page ${page.pageNumber} Extract`,
+                text: buffer,
+                tokens,
+                tokenFreq: computeTermFreq(tokens)
+              });
+            }
+          }
+        }
+      }
+
+      state.chunks = allChunks;
+
+      const N = allChunks.length || 1;
+      const docFreq = {};
+      let totalTokens = 0;
+
+      for (const c of allChunks) {
+        totalTokens += c.tokens.length;
+        const uniqueTerms = new Set(c.tokens);
+        for (const term of uniqueTerms) {
+          docFreq[term] = (docFreq[term] || 0) + 1;
+        }
+      }
+
+      state.avgDocLen = totalTokens / N;
+      const idfMap = {};
+      for (const [term, df] of Object.entries(docFreq)) {
+        idfMap[term] = Math.log(1 + (N - df + 0.5) / (df + 0.5));
+      }
+      state.idfMap = idfMap;
+
+      document.getElementById("stat-doc-count").textContent = state.documents.length;
+      document.getElementById("stat-chunk-count").textContent = state.chunks.length;
+    }
+
+    function computeTermFreq(tokens) {
+      const tf = {};
+      for (const t of tokens) tf[t] = (tf[t] || 0) + 1;
+      return tf;
+    }
+
+    function scoreBM25(queryTokens, chunk) {
+      const k1 = 1.5;
+      const b = 0.75;
+      const docLen = chunk.tokens.length || 1;
+      let score = 0;
+
+      for (const q of queryTokens) {
+        const tf = chunk.tokenFreq[q] || 0;
+        if (tf === 0) continue;
+        const idf = state.idfMap[q] || 0.5;
+        const numerator = tf * (k1 + 1);
+        const denominator = tf + k1 * (1 - b + b * (docLen / (state.avgDocLen || 1)));
+        score += idf * (numerator / denominator);
+      }
+      return score;
+    }
+
+    const SEMANTIC_SYNONYMS = {
+      "recall": ["accuracy", "precision", "retrieval", "mrr", "benchmark", "metrics"],
+      "latency": ["speed", "ms", "milliseconds", "fast", "throughput", "time"],
+      "chunking": ["splitting", "window", "overlap", "fragmentation", "blocks", "pymupdf"],
+      "rerank": ["reranker", "cross-encoder", "minilm", "attention", "precision", "filtering"],
+      "fusion": ["rrf", "reciprocal", "rank", "merge", "hybrid", "combine"],
+      "hallucination": ["fabrication", "grounding", "unsupported", "citation", "refusal", "zero-trust"],
+      "table": ["financial", "filings", "rows", "fragmentation", "multi-column"]
+    };
+
+    function scoreSemanticVector(queryTokens, chunk) {
+      const expandedQuery = new Set(queryTokens);
+      for (const qt of queryTokens) {
+        if (SEMANTIC_SYNONYMS[qt]) {
+          SEMANTIC_SYNONYMS[qt].forEach(syn => expandedQuery.add(syn));
+        }
+      }
+
+      let dot = 0;
+      let qNorm = 0;
+      for (const term of expandedQuery) {
+        const w = queryTokens.includes(term) ? 1.0 : 0.45;
+        qNorm += w * w;
+        if (chunk.tokenFreq[term]) {
+          dot += w * Math.min(2.5, chunk.tokenFreq[term]);
+        }
+      }
+      const dNorm = Math.sqrt(chunk.tokens.length || 1);
+      return dot / (Math.sqrt(qNorm || 1) * dNorm);
+    }
+
+    function scoreCrossEncoder(query, chunk) {
+      const qLower = query.toLowerCase();
+      const cLower = chunk.text.toLowerCase();
+      const qTokens = tokenize(query);
+
+      let matched = 0;
+      for (const t of qTokens) {
+        if (cLower.includes(t)) matched++;
+      }
+      const coverage = qTokens.length > 0 ? matched / qTokens.length : 0;
+
+      let phraseBonus = 0;
+      for (let i = 0; i < qTokens.length - 1; i++) {
+        const bigram = `${qTokens[i]} ${qTokens[i + 1]}`;
+        if (cLower.includes(bigram)) phraseBonus += 0.35;
+      }
+
+      const rawLogit = (coverage * 6.5) + phraseBonus - 2.2;
+      return Math.max(-4.5, Math.min(9.8, rawLogit));
+    }
+
+    function retrieveContexts(query, mode = "hybrid", topK = 5) {
+      if (!state.chunks.length) return [];
+      const queryTokens = tokenize(query);
+
+      const vecScored = state.chunks
+        .map(c => ({ chunk: c, score: scoreSemanticVector(queryTokens, c) }))
+        .sort((a, b) => b.score - a.score);
+
+      if (mode === "vector") {
+        return vecScored.slice(0, topK).map((item, idx) => ({
+          ...item.chunk,
+          rank: idx + 1,
+          vectorScore: item.score,
+          bm25Score: 0,
+          rrfScore: 0,
+          rerankScore: item.score * 10
+        }));
+      }
+
+      const bm25Scored = state.chunks
+        .map(c => ({ chunk: c, score: scoreBM25(queryTokens, c) }))
+        .sort((a, b) => b.score - a.score);
+
+      const vecRanks = new Map();
+      vecScored.slice(0, 15).forEach((item, rank) => vecRanks.set(item.chunk.id, rank));
+
+      const bm25Ranks = new Map();
+      bm25Scored.slice(0, 15).forEach((item, rank) => bm25Ranks.set(item.chunk.id, rank));
+
+      const k = 60;
+      const rrfMap = new Map();
+      const candidateIds = new Set([...vecRanks.keys(), ...bm25Ranks.keys()]);
+
+      for (const id of candidateIds) {
+        let rrf = 0;
+        if (vecRanks.has(id)) rrf += 1 / (k + vecRanks.get(id));
+        if (bm25Ranks.has(id)) rrf += 1 / (k + bm25Ranks.get(id));
+        rrfMap.set(id, rrf);
+      }
+
+      const fusedCandidates = Array.from(rrfMap.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 12)
+        .map(([id, rrfScore]) => {
+          const chunk = state.chunks.find(c => c.id === id);
+          return {
+            chunk,
+            rrfScore,
+            rerankScore: scoreCrossEncoder(query, chunk)
+          };
+        });
+
+      fusedCandidates.sort((a, b) => b.rerankScore - a.rerankScore);
+
+      return fusedCandidates.slice(0, topK).map((item, idx) => ({
+        ...item.chunk,
+        rank: idx + 1,
+        rrfScore: item.rrfScore,
+        rerankScore: item.rerankScore
+      }));
+    }
+
+    // =========================================================================
+    // 8. GEMINI API GROUNDED SYNTHESIS (WITH DETERMINISTIC LOCAL FALLBACK)
+    // =========================================================================
+    async function generateGroundedAnswerWithGemini(query, contexts) {
+      if (!contexts.length) {
+        return "No documents are currently indexed. Please upload a PDF or restore the sample corpus in the left sidebar.";
+      }
+
+      const topScore = contexts[0].rerankScore;
+      if (topScore < -0.5) {
+        return "The uploaded documents do not contain enough information to answer this question reliably (top cross-encoder relevance score fell below the grounding threshold).";
+      }
+
+      const apiKey = "";
+      const contextBlock = contexts
+        .map((c, idx) => `[Source ${idx + 1} | File: ${c.filename} | Page: ${c.page}]\n${c.text}`)
+        .join("\n\n");
+
+      const systemInstruction =
+        "You are a precise research assistant. Answer the user's question using ONLY the provided sources. " +
+        "Cite every claim inline using the exact format [Source X, p. Y] (for example: [Source 1, p. 2]). " +
+        "If the sources do not contain the answer, explicitly state: 'The uploaded documents do not contain enough information to answer this.' " +
+        "Do not extrapolate or use outside knowledge. Keep the response concise, well-structured, and analytical.";
+
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+        const response = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{
+              parts: [{ text: `Context:\n${contextBlock}\n\nQuestion: ${query}` }]
+            }],
+            systemInstruction: {
+              parts: [{ text: systemInstruction }]
+            },
+            generationConfig: {
+              temperature: 0.1,
+              maxOutputTokens: 650
+            }
+          })
+        });
+
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text && text.trim().length > 0) {
+          return text.trim();
+        }
+        throw new Error("Empty response");
+      } catch (err) {
+        return synthesizeLocalGroundedFallback(query, contexts);
+      }
+    }
+
+    function synthesizeLocalGroundedFallback(query, contexts) {
+      const c1 = contexts[0];
+      const c2 = contexts[1];
+      let summary = `Based on the retrieved evidence across your indexed corpus, **${c1.filename}** reports that ${c1.text.replace(/^[^:]+:\s*/, "")} [Source 1, p. ${c1.page}]`;
+
+      if (c2 && c2.rerankScore > 0.2) {
+        summary += `\n\nAdditionally, corroborating evidence in **${c2.filename}** notes that ${c2.text.replace(/^[^:]+:\s*/, "")} [Source 2, p. ${c2.page}]`;
+      }
+      return summary;
+    }
+
+    // =========================================================================
+    // 9. REAL PDF UPLOAD & CLIENT-SIDE PDF.JS PARSING
+    // =========================================================================
+    window.handleFileUpload = async function(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+
+      const statusBox = document.getElementById("upload-status");
+      const statusText = document.getElementById("upload-status-text");
+      statusBox.classList.remove("hidden");
+
+      for (const file of files) {
+        statusText.textContent = `Parsing ${file.name}...`;
+        const docId = "doc_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+
+        try {
+          if (file.name.toLowerCase().endsWith(".pdf") && window.pdfjsLib) {
+            const arrayBuffer = await file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument({ data: arrayBuffer.slice(0) }).promise;
+            const pages = [];
+
+            for (let p = 1; p <= pdf.numPages; p++) {
+              const page = await pdf.getPage(p);
+              const textContent = await page.getTextContent();
+              const pageText = textContent.items.map(item => item.str).join(" ").replace(/\s+/g, " ").trim();
+              pages.push({
+                pageNumber: p,
+                rawText: pageText || `(Page ${p} contains scanned or non-selectable vector graphics.)`
+              });
+            }
+
+            state.pdfInstances[docId] = pdf;
+            state.documents.push({
+              id: docId,
+              name: file.name,
+              type: "uploaded_pdf",
+              pages
+            });
+          } else {
+            const rawText = await file.text();
+            const pageSize = 1800;
+            const pages = [];
+            for (let i = 0; i < rawText.length; i += pageSize) {
+              pages.push({
+                pageNumber: pages.length + 1,
+                rawText: rawText.slice(i, i + pageSize)
+              });
+            }
+            if (!pages.length) pages.push({ pageNumber: 1, rawText: "(Empty document)" });
+
+            state.documents.push({
+              id: docId,
+              name: file.name,
+              type: "text_doc",
+              pages
+            });
+          }
+
+          state.selectedDocId = docId;
+          state.selectedPage = 1;
+          state.highlightSnippet = "";
+          showToast(`Indexed "${file.name}" into hybrid store`);
+        } catch (err) {
+          console.error(err);
+          showToast(`Error parsing ${file.name}`);
+        }
+      }
+
+      statusBox.classList.add("hidden");
+      event.target.value = "";
+      rebuildHybridIndex();
+      renderDocumentList();
+      renderDocumentViewer();
+      await persistUserWorkspaceData();
+    };
+
+    window.removeDocument = async function(docId, event) {
+      event.stopPropagation();
+      state.documents = state.documents.filter(d => d.id !== docId);
+      delete state.pdfInstances[docId];
+      if (state.selectedDocId === docId) {
+        state.selectedDocId = state.documents[0]?.id || null;
+        state.selectedPage = 1;
+        state.highlightSnippet = "";
+      }
+      rebuildHybridIndex();
+      renderDocumentList();
+      renderDocumentViewer();
+      await persistUserWorkspaceData();
+      showToast("Document removed from index");
+    };
+
+    window.restoreSampleDocs = async function() {
+      state.documents = JSON.parse(JSON.stringify(SAMPLE_DOCUMENTS));
+      state.selectedDocId = state.documents[0].id;
+      state.selectedPage = 1;
+      state.highlightSnippet = "";
+      rebuildHybridIndex();
+      renderDocumentList();
+      renderDocumentViewer();
+      await persistUserWorkspaceData();
+      showToast("Sample research papers restored");
+    };
+
+    // =========================================================================
+    // 10. UI RENDERING: SIDEBAR, CHAT & CITATION INSPECTOR
+    // =========================================================================
+    function renderDocumentList() {
+      const container = document.getElementById("doc-list");
+      container.innerHTML = "";
+
+      if (!state.documents.length) {
+        container.innerHTML = `<p class="text-xs text-slate-400 italic py-2">No documents indexed. Upload a PDF above or click Reset Samples.</p>`;
+        return;
+      }
+
+      for (const docItem of state.documents) {
+        const isSelected = docItem.id === state.selectedDocId;
+        const docChunkCount = state.chunks.filter(c => c.docId === docItem.id).length;
+
+        const el = document.createElement("div");
+        el.onclick = () => {
+          state.selectedDocId = docItem.id;
+          state.selectedPage = 1;
+          state.highlightSnippet = "";
+          renderDocumentList();
+          renderDocumentViewer();
+          if (window.innerWidth < 1024) switchMobilePane("viewer");
+        };
+        el.className = `p-3 rounded-xl border cursor-pointer transition group flex items-start justify-between gap-2 ${
+          isSelected
+            ? "bg-sky-500/10 border-sky-500/40 text-slate-900 dark:text-white"
+            : "bg-slate-50 dark:bg-slate-900/50 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
+        }`;
+
+        el.innerHTML = `
+          <div class="min-w-0 space-y-1">
+            <div class="flex items-center gap-1.5">
+              <i data-lucide="file-text" class="w-3.5 h-3.5 text-sky-500 shrink-0"></i>
+              <p class="text-xs font-semibold truncate">${escapeHtml(docItem.name)}</p>
+            </div>
+            <div class="flex items-center gap-2 text-[10px] font-mono text-slate-500 dark:text-slate-400">
+              <span>${docItem.pages.length} pages</span>
+              <span>•</span>
+              <span>${docChunkCount} chunks</span>
+            </div>
+          </div>
+          <button onclick="removeDocument('${docItem.id}', event)" class="opacity-60 hover:opacity-100 text-slate-400 hover:text-rose-500 p-1 rounded transition shrink-0" title="Remove document">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          </button>
+        `;
+        container.appendChild(el);
+      }
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    async function renderDocumentViewer() {
+      const docItem = state.documents.find(d => d.id === state.selectedDocId);
+      const titleEl = document.getElementById("viewer-doc-title");
+      const pageInd = document.getElementById("viewer-page-indicator");
+      const prevBtn = document.getElementById("prev-page-btn");
+      const nextBtn = document.getElementById("next-page-btn");
+      const highlightBanner = document.getElementById("viewer-highlight-banner");
+      const highlightLabel = document.getElementById("viewer-highlight-label");
+      const pdfCanvasContainer = document.getElementById("pdf-canvas-container");
+      const structuredContainer = document.getElementById("structured-page-container");
+
+      if (!docItem) {
+        titleEl.textContent = "No document selected";
+        pageInd.textContent = "Page 0 / 0";
+        prevBtn.disabled = true;
+        nextBtn.disabled = true;
+        pdfCanvasContainer.classList.add("hidden");
+        structuredContainer.classList.remove("hidden");
+        structuredContainer.innerHTML = `<p class="text-sm text-slate-400 text-center py-12">Select or upload a document in the left sidebar to inspect its pages.</p>`;
+        return;
+      }
+
+      const totalPages = docItem.pages.length;
+      state.selectedPage = Math.max(1, Math.min(state.selectedPage, totalPages));
+
+      titleEl.textContent = docItem.name;
+      pageInd.textContent = `Page ${state.selectedPage} / ${totalPages}`;
+      prevBtn.disabled = state.selectedPage <= 1;
+      nextBtn.disabled = state.selectedPage >= totalPages;
+
+      if (state.highlightSnippet) {
+        highlightBanner.classList.remove("hidden");
+        highlightLabel.textContent = `Highlighting cited evidence on Page ${state.selectedPage}`;
+      } else {
+        highlightBanner.classList.add("hidden");
+      }
+
+      // Case 1: Uploaded Real PDF (Render Canvas via PDF.js + Highlighted Text Box)
+      if (docItem.type === "uploaded_pdf" && state.pdfInstances[docItem.id]) {
+        structuredContainer.classList.add("hidden");
+        pdfCanvasContainer.classList.remove("hidden");
+
+        const pdf = state.pdfInstances[docItem.id];
+        const page = await pdf.getPage(state.selectedPage);
+        const viewport = page.getViewport({ scale: 1.35 });
+        const canvas = document.getElementById("pdf-render-canvas");
+        const ctx = canvas.getContext("2d");
+
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        await page.render({ canvasContext: ctx, viewport }).promise;
+
+        const pageData = docItem.pages[state.selectedPage - 1];
+        document.getElementById("pdf-text-page-tag").textContent = `Page ${state.selectedPage}`;
+        document.getElementById("pdf-extracted-text-content").innerHTML = applyHighlightMarkup(
+          pageData.rawText,
+          state.highlightSnippet
+        );
+      } else {
+        // Case 2: Pre-loaded Research Paper or Text/Persisted Document
+        pdfCanvasContainer.classList.add("hidden");
+        structuredContainer.classList.remove("hidden");
+
+        const pageData = docItem.pages[state.selectedPage - 1];
+        if (docItem.type === "sample_pdf") {
+          const sectionsHtml = pageData.sections
+            .map(sec => `
+              <div class="space-y-1.5">
+                <h4 class="font-bold text-sm text-slate-900 dark:text-sky-300">${escapeHtml(sec.heading)}</h4>
+                <p class="text-xs sm:text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+                  ${applyHighlightMarkup(sec.text, state.highlightSnippet)}
+                </p>
+              </div>
+            `)
+            .join("");
+
+          structuredContainer.innerHTML = `
+            <div class="border-b border-slate-200 dark:border-slate-800 pb-4 flex items-center justify-between gap-2">
+              <div>
+                <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400">${escapeHtml(docItem.name)}</span>
+                <h3 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white mt-0.5">${escapeHtml(pageData.title)}</h3>
+              </div>
+              <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 font-mono text-xs font-bold text-slate-600 dark:text-slate-300 shrink-0">
+                p. ${pageData.pageNumber}
+              </span>
+            </div>
+            <div class="space-y-5">${sectionsHtml}</div>
+          `;
+        } else {
+          structuredContainer.innerHTML = `
+            <div class="border-b border-slate-200 dark:border-slate-800 pb-3 flex items-center justify-between">
+              <h3 class="font-bold text-sm text-slate-900 dark:text-white">${escapeHtml(docItem.name)}</h3>
+              <span class="font-mono text-xs text-slate-500">Page ${pageData.pageNumber}</span>
+            </div>
+            <p class="text-xs sm:text-sm leading-relaxed text-slate-700 dark:text-slate-300 whitespace-pre-line">
+              ${applyHighlightMarkup(pageData.rawText, state.highlightSnippet)}
+            </p>
+          `;
+        }
+      }
+    }
+
+    function applyHighlightMarkup(fullText, snippet) {
+      const safeFull = escapeHtml(fullText);
+      if (!snippet || snippet.length < 12) return safeFull;
+
+      const cleanSnippet = snippet.replace(/^[^:]+:\s*/, "").trim();
+      const probe = escapeHtml(cleanSnippet.slice(0, 75));
+      const idx = safeFull.toLowerCase().indexOf(probe.toLowerCase());
+
+      if (idx !== -1) {
+        const endIdx = Math.min(safeFull.length, idx + escapeHtml(cleanSnippet).length);
+        return (
+          safeFull.slice(0, idx) +
+          `<mark id="active-highlight-mark" class="source-highlight">${safeFull.slice(idx, endIdx)}</mark>` +
+          safeFull.slice(endIdx)
+        );
+      }
+      return safeFull;
+    }
+
+    window.inspectCitationSource = function(docId, pageNum, snippetText) {
+      state.selectedDocId = docId;
+      state.selectedPage = pageNum;
+      state.highlightSnippet = snippetText;
+
+      renderDocumentList();
+      renderDocumentViewer().then(() => {
+        const markEl = document.getElementById("active-highlight-mark");
+        if (markEl) {
+          markEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      });
+
+      if (window.innerWidth < 1024) {
+        switchMobilePane("viewer");
+      }
+    };
+
+    window.changeViewerPage = function(delta) {
+      state.selectedPage += delta;
+      state.highlightSnippet = "";
+      renderDocumentViewer();
+    };
+
+    window.clearViewerHighlight = function() {
+      state.highlightSnippet = "";
+      renderDocumentViewer();
+    };
+
+    // =========================================================================
+    // 11. CHAT WORKFLOW & CLICKABLE INLINE CITATION PARSER
+    // =========================================================================
+    window.askSuggested = function(text) {
+      document.getElementById("query-input").value = text;
+      handleQuerySubmit(new Event("submit"));
+    };
+
+    window.handleQuerySubmit = async function(event) {
+      event.preventDefault();
+      if (state.isGenerating) return;
+
+      const input = document.getElementById("query-input");
+      const query = input.value.trim();
+      if (!query) return;
+
+      input.value = "";
+      state.isGenerating = true;
+      document.getElementById("send-btn").disabled = true;
+
+      appendUserMessageDOM(query);
+      state.chatHistory.push({ role: "user", text: query, timestamp: new Date().toISOString() });
+
+      const loadingId = appendLoadingBubble();
+
+      const t0 = performance.now();
+      const retrievedSources = retrieveContexts(query, state.retrievalMode, 5);
+      const answerText = await generateGroundedAnswerWithGemini(query, retrievedSources);
+      const latencyMs = Math.round(performance.now() - t0);
+
+      removeLoadingBubble(loadingId);
+      renderAssistantResponseDOM(query, answerText, retrievedSources, state.retrievalMode, latencyMs, true);
+
+      // Persist thread to Firestore
+      state.chatHistory.push({
+        role: "assistant",
+        query,
+        answerText,
+        sources: retrievedSources.map(s => ({
+          id: s.id,
+          docId: s.docId,
+          filename: s.filename,
+          page: s.page,
+          heading: s.heading,
+          text: s.text,
+          rank: s.rank,
+          rrfScore: s.rrfScore,
+          rerankScore: s.rerankScore
+        })),
+        mode: state.retrievalMode,
+        latencyMs,
+        timestamp: new Date().toISOString()
+      });
+      await persistUserWorkspaceData();
+
+      state.isGenerating = false;
+      document.getElementById("send-btn").disabled = false;
+    };
+
+    function appendUserMessageDOM(text) {
+      const container = document.getElementById("messages-container");
+      const div = document.createElement("div");
+      div.className = "flex justify-end";
+      div.innerHTML = `
+        <div class="max-w-[85%] sm:max-w-[75%] bg-sky-600 text-white px-4 py-3 rounded-2xl rounded-br-sm text-sm shadow-sm">
+          ${escapeHtml(text)}
+        </div>
+      `;
+      container.appendChild(div);
+      scrollChatToBottom();
+    }
+
+    function appendLoadingBubble() {
+      const id = "loading_" + Date.now();
+      const container = document.getElementById("messages-container");
+      const div = document.createElement("div");
+      div.id = id;
+      div.className = "flex items-start gap-3";
+      div.innerHTML = `
+        <div class="w-8 h-8 rounded-xl bg-sky-500/15 text-sky-500 flex items-center justify-center shrink-0 mt-0.5 font-mono text-xs font-bold">
+          AI
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3.5 rounded-2xl rounded-bl-sm flex items-center gap-2 text-xs text-slate-500">
+          <div class="flex gap-1">
+            <span class="w-2 h-2 rounded-full bg-sky-500 typing-dot"></span>
+            <span class="w-2 h-2 rounded-full bg-sky-500 typing-dot"></span>
+            <span class="w-2 h-2 rounded-full bg-sky-500 typing-dot"></span>
+          </div>
+          <span>Running ${state.retrievalMode === "hybrid" ? "BM25 + Semantic + RRF + Reranker" : "Vector-Only Baseline"}...</span>
+        </div>
+      `;
+      container.appendChild(div);
+      scrollChatToBottom();
+      return id;
+    }
+
+    function removeLoadingBubble(id) {
+      const el = document.getElementById(id);
+      if (el) el.remove();
+    }
+
+    function renderAssistantResponseDOM(query, rawAnswer, sources, mode, latencyMs, autoJump = true) {
+      const container = document.getElementById("messages-container");
+
+      let formattedHtml = escapeHtml(rawAnswer)
+        .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+        .replace(/\n\n/g, "</p><p class='mt-2.5'>")
+        .replace(/\n/g, "<br/>");
+
+      formattedHtml = formattedHtml.replace(/\[Source\s*(\d+)(?:,\s*p\.?\s*(\d+))?\]/gi, (match, srcIdxStr, pageStr) => {
+        const srcIdx = parseInt(srcIdxStr, 10) - 1;
+        const src = sources[srcIdx];
+        if (!src) return match;
+        const targetPage = pageStr ? parseInt(pageStr, 10) : src.page;
+        const safeSnippet = escapeHtml(src.text).replace(/'/g, "\\'");
+        return `<button type="button" onclick="inspectCitationSource('${src.docId}', ${targetPage}, '${safeSnippet}')" class="citation-pill" title="Inspect ${escapeHtml(src.filename)} (Page ${targetPage})">
+          <span>Source ${srcIdx + 1}, p.${targetPage}</span>
+        </button>`;
+      });
+
+      const evidenceHtml = sources
+        .map((src, idx) => {
+          const safeSnippet = escapeHtml(src.text).replace(/'/g, "\\'");
+          const badgeScore = mode === "hybrid"
+            ? `Rerank: ${src.rerankScore.toFixed(2)} | RRF: ${src.rrfScore.toFixed(4)}`
+            : `Cosine: ${(src.vectorScore || 0).toFixed(3)}`;
+
+          return `
+            <button type="button" onclick="inspectCitationSource('${src.docId}', ${src.page}, '${safeSnippet}')" class="w-full text-left p-3 rounded-xl bg-slate-50 dark:bg-slate-950/80 hover:bg-sky-500/10 border border-slate-200 dark:border-slate-800 hover:border-sky-500/40 transition flex flex-col gap-1.5 group">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-600 dark:text-sky-400 font-mono text-[10px] font-bold shrink-0">
+                    Source ${idx + 1}
+                  </span>
+                  <span class="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate group-hover:text-sky-500 transition">
+                    ${escapeHtml(src.filename)}
+                  </span>
+                  <span class="text-[11px] font-mono text-slate-500 shrink-0">(p. ${src.page})</span>
+                </div>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">
+                  ${badgeScore}
+                </span>
+              </div>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
+                ${escapeHtml(src.text)}
+              </p>
+            </button>
+          `;
+        })
+        .join("");
+
+      const card = document.createElement("div");
+      card.className = "flex items-start gap-3";
+      card.innerHTML = `
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white flex items-center justify-center shrink-0 mt-0.5 font-mono text-xs font-bold shadow-sm">
+          RAG
+        </div>
+        <div class="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl rounded-bl-sm p-4 sm:p-5 shadow-xs space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800/80 text-[11px] font-mono text-slate-400">
+            <span class="text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Grounded Synthesis (${mode === "hybrid" ? "Hybrid + Rerank" : "Vector Baseline"})
+            </span>
+            <span>${latencyMs} ms • Top-${sources.length} chunks</span>
+          </div>
+
+          <div class="text-xs sm:text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+            <p>${formattedHtml}</p>
+          </div>
+
+          ${sources.length > 0 ? `
+            <div class="pt-2 border-t border-slate-100 dark:border-slate-800/80 space-y-2">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Retrieved Evidence (Click any source to highlight in viewer):</p>
+              <div class="space-y-2">${evidenceHtml}</div>
+            </div>
+          ` : ""}
+        </div>
+      `;
+
+      container.appendChild(card);
+      if (window.lucide) lucide.createIcons();
+      scrollChatToBottom();
+
+      if (autoJump && sources.length > 0 && sources[0].rerankScore > 0) {
+        inspectCitationSource(sources[0].docId, sources[0].page, sources[0].text);
+      }
+    }
+
+    function scrollChatToBottom() {
+      const feed = document.getElementById("chat-feed");
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    // =========================================================================
+    // 12. AUTOMATED RETRIEVAL BENCHMARK EVALUATION SUITE
+    // =========================================================================
+    const GOLDEN_BENCHMARK_SET = [
+      {
+        query: "Reciprocal Rank Fusion RRF smoothing constant k=60",
+        expectedDocId: "doc_hybrid_arch",
+        expectedPage: 2
+      },
+      {
+        query: "XR-704B hardware specification benchmark 94.6% recall",
+        expectedDocId: "doc_eval_bench",
+        expectedPage: 2
+      },
+      {
+        query: "PyMuPDF block grouping 650 characters table fragmentation",
+        expectedDocId: "doc_hybrid_arch",
+        expectedPage: 3
+      },
+      {
+        query: "Okapi BM25 k1=1.5 b=0.75 lexical matching",
+        expectedDocId: "doc_hybrid_arch",
+        expectedPage: 1
+      }
+    ];
+
+    window.openEvalModal = function() {
+      const modal = document.getElementById("eval-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      if (window.lucide) lucide.createIcons();
+    };
+
+    window.closeEvalModal = function() {
+      const modal = document.getElementById("eval-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    };
+
+    window.executeBenchmarkEval = function() {
+      let vecHits = 0;
+      let hybHits = 0;
+      let vecTimeTotal = 0;
+      let hybTimeTotal = 0;
+
+      const tbody = document.getElementById("eval-table-body");
+      tbody.innerHTML = "";
+
+      for (const tc of GOLDEN_BENCHMARK_SET) {
+        const t0 = performance.now();
+        const vecRes = retrieveContexts(tc.query, "vector", 3);
+        vecTimeTotal += performance.now() - t0;
+
+        const t1 = performance.now();
+        const hybRes = retrieveContexts(tc.query, "hybrid", 3);
+        hybTimeTotal += performance.now() - t1;
+
+        const vecHit = vecRes.some(r => r.docId === tc.expectedDocId && r.page === tc.expectedPage);
+        const hybHit = hybRes.some(r => r.docId === tc.expectedDocId && r.page === tc.expectedPage);
+
+        if (vecHit) vecHits++;
+        if (hybHit) hybHits++;
+
+        const row = document.createElement("tr");
+        row.innerHTML = `
+          <td class="py-2.5 px-3 font-medium text-slate-800 dark:text-slate-200">${escapeHtml(tc.query)}</td>
+          <td class="py-2.5 px-3 font-mono text-slate-500">p.${tc.expectedPage}</td>
+          <td class="py-2.5 px-3">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${vecHit ? "bg-emerald-500/15 text-emerald-500" : "bg-rose-500/15 text-rose-500"}">
+              ${vecHit ? "HIT" : "MISS"} (${vecRes.map(r => "p." + r.page).join(", ")})
+            </span>
+          </td>
+          <td class="py-2.5 px-3">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${hybHit ? "bg-emerald-500/15 text-emerald-500" : "bg-rose-500/15 text-rose-500"}">
+              ${hybHit ? "HIT" : "MISS"} (${hybRes.map(r => "p." + r.page).join(", ")})
+            </span>
+          </td>
+        `;
+        tbody.appendChild(row);
+      }
+
+      const n = GOLDEN_BENCHMARK_SET.length;
+      const vecPct = Math.round((vecHits / n) * 100);
+      const hybPct = Math.round((hybHits / n) * 100);
+      const gain = hybPct - vecPct;
+
+      document.getElementById("eval-vec-recall").textContent = `${vecPct}% (${vecHits}/${n})`;
+      document.getElementById("eval-vec-latency").textContent = `Avg Retrieval: ${(vecTimeTotal / n).toFixed(2)} ms`;
+      document.getElementById("eval-hyb-recall").textContent = `${hybPct}% (${hybHits}/${n})`;
+      document.getElementById("eval-hyb-latency").textContent = `Avg Retrieval: ${(hybTimeTotal / n).toFixed(2)} ms`;
+      document.getElementById("eval-gain").textContent = `${gain >= 0 ? "+" : ""}${gain}%`;
+
+      document.getElementById("eval-bars-box").classList.remove("hidden");
+      document.getElementById("bar-vec-label").textContent = `${vecPct}%`;
+      document.getElementById("bar-vec-fill").style.width = `${vecPct}%`;
+      document.getElementById("bar-hyb-label").textContent = `${hybPct}%`;
+      document.getElementById("bar-hyb-fill").style.width = `${hybPct}%`;
+
+      showToast("Live RAG retrieval benchmark completed!");
+    };
+
+    // =========================================================================
+    // 13. NAVIGATION, MODE SWITCHER & THEME CONTROLS
+    // =========================================================================
+    window.setRetrievalMode = function(mode) {
+      state.retrievalMode = mode;
+      const indicator = document.getElementById("active-mode-indicator");
+      indicator.textContent = mode === "hybrid" ? "HYBRID" : "VECTOR";
+
+      const deskHyb = document.getElementById("mode-hybrid-btn");
+      const deskVec = document.getElementById("mode-vector-btn");
+      const mobHyb = document.getElementById("mob-mode-hybrid");
+      const mobVec = document.getElementById("mob-mode-vector");
+
+      const activeClasses = "px-2.5 py-1 rounded-lg font-semibold bg-white dark:bg-sky-500/20 text-sky-600 dark:text-sky-300 border border-slate-200/80 dark:border-sky-500/30 shadow-xs transition";
+      const inactiveClasses = "px-2.5 py-1 rounded-lg font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition";
+
+      if (mode === "hybrid") {
+        deskHyb.className = activeClasses;
+        deskVec.className = inactiveClasses;
+        mobHyb.className = "py-1.5 px-2 rounded-lg font-semibold bg-white dark:bg-sky-500/20 text-sky-600 dark:text-sky-300";
+        mobVec.className = "py-1.5 px-2 rounded-lg font-medium text-slate-500";
+      } else {
+        deskVec.className = activeClasses;
+        deskHyb.className = inactiveClasses;
+        mobVec.className = "py-1.5 px-2 rounded-lg font-semibold bg-white dark:bg-sky-500/20 text-sky-600 dark:text-sky-300";
+        mobHyb.className = "py-1.5 px-2 rounded-lg font-medium text-slate-500";
+      }
+
+      showToast(`Switched pipeline to ${mode === "hybrid" ? "Hybrid + Reranker" : "Vector-Only Baseline"}`);
+    };
+
+    window.toggleMobileSidebar = function() {
+      const sidebar = document.getElementById("left-sidebar");
+      const backdrop = document.getElementById("sidebar-backdrop");
+      const isClosed = sidebar.classList.contains("-translate-x-full");
+      if (isClosed) {
+        sidebar.classList.remove("-translate-x-full");
+        backdrop.classList.remove("hidden");
+      } else {
+        sidebar.classList.add("-translate-x-full");
+        backdrop.classList.add("hidden");
+      }
+    };
+
+    window.switchMobilePane = function(pane) {
+      const chatPane = document.getElementById("pane-chat");
+      const viewerPane = document.getElementById("pane-viewer");
+      const tabChat = document.getElementById("mob-tab-chat");
+      const tabViewer = document.getElementById("mob-tab-viewer");
+
+      if (pane === "chat") {
+        chatPane.classList.remove("hidden");
+        chatPane.classList.add("flex");
+        viewerPane.classList.add("hidden");
+        viewerPane.classList.remove("flex");
+        tabChat.className = "flex-1 py-2.5 text-xs font-bold text-sky-600 dark:text-sky-400 border-b-2 border-sky-500 flex items-center justify-center gap-1.5";
+        tabViewer.className = "flex-1 py-2.5 text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center justify-center gap-1.5";
+      } else {
+        viewerPane.classList.remove("hidden");
+        viewerPane.classList.add("flex");
+        chatPane.classList.add("hidden");
+        chatPane.classList.remove("flex");
+        tabViewer.className = "flex-1 py-2.5 text-xs font-bold text-sky-600 dark:text-sky-400 border-b-2 border-sky-500 flex items-center justify-center gap-1.5";
+        tabChat.className = "flex-1 py-2.5 text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center justify-center gap-1.5";
+      }
+    };
+
+    window.toggleTheme = function() {
+      document.documentElement.classList.toggle("dark");
+    };
+
+    // Boot Application
+    window.addEventListener("DOMContentLoaded", async () => {
+      setupOtpInputs();
+      loadEmailDeliveryConfig();
+      if (window.lucide) lucide.createIcons();
+
+      // Restore active session if user refreshed the page
+      try {
+        const saved = JSON.parse(localStorage.getItem("hybrid_rag_active_session") || "null");
+        if (saved && saved.email) {
+          await completeAuthenticatedSignIn(saved.email, saved.name || saved.email.split("@")[0], saved.authMethod || "Session Restored");
+        }
+      } catch (e) {}
+    });
+  </script>
+</body>
+</html>
