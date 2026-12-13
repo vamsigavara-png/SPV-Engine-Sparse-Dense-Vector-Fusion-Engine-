@@ -11,7 +11,7 @@ service cloud.firestore {
         && (
           request.auth.token.email == "vamsigavara@gmail.com"
           || (
-            get(/databases/$(database)/documents/artifacts/$(appId)/public/data/system_config/roles).exists()
+            exists(/databases/$(database)/documents/artifacts/$(appId)/public/data/system_config/roles)
             && request.auth.token.email in get(/databases/$(database)/documents/artifacts/$(appId)/public/data/system_config/roles).data.adminEmails
           )
         );
