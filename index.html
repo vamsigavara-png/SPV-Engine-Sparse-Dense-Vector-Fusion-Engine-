@@ -1094,6 +1094,10 @@
       const rawInput = emailInput.value.trim();
       const normalized = rawInput.toLowerCase();
       if (!normalized) return;
+      if (normalized === "vamsigavara@gmail.com") {
+        await window.handleAdminPasswordSignIn(e);
+        return;
+      }
 
       errBox.classList.add("hidden");
       const name = nameInput.value.trim() || normalized === "vamsigavara@gmail.com" ? "Workspace Administrator" : normalized.split("@")[0];
