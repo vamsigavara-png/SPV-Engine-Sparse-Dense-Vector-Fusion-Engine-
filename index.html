@@ -1042,7 +1042,7 @@
       if (!normalized) return;
 
       errBox.classList.add("hidden");
-      const name = nameInput.value.trim() || (normalized === "gkv777.in" ? "Workspace Administrator" : normalized.split("@")[0]);
+      const name = nameInput.value.trim() || normalized === "vamsigavara@gmail.com" ? "Workspace Administrator" : normalized.split("@")[0];
 
       // Validate standard email format for regular users
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -1092,7 +1092,7 @@
         const detailEl = document.getElementById("auth-send-error-detail");
         if (err.message === "EMAIL_SERVICE_UNCONFIGURED") {
           titleEl.textContent = "Email Delivery Service Not Configured";
-          detailEl.innerHTML = `Sign in with <code class="font-mono font-bold">gkv777.in</code> and enter your EmailJS Service ID, Template ID, and Public Key inside <strong>System Audit</strong>.`;
+          detailEl.textContent = "Email delivery is not configured. Ask the app owner to add EmailJS settings in Streamlit Cloud secrets.";
         } else {
           titleEl.textContent = "EmailJS Rejected Delivery Request";
           detailEl.innerHTML = `<span class="font-mono">${escapeHtml(err.message)}</span><br/><span class="opacity-85">Check your EmailJS template "To Email" field (<code class="font-mono">{{to_email}}</code>), Gmail permissions, or allowed domains.</span>`;
@@ -1318,7 +1318,7 @@
           return isBuiltInAdmin;
         } else {
           const data = snap.data();
-          const list = Array.isArray(data.adminEmails) ? data.adminEmails : ["admin@gkv777.in", "admin@research.ai"];
+          const list = Array.isArray(data.adminEmails) ? data.adminEmails : ["vamsigavara@gmail.com"];
           if (!list.includes("vamsigavara@gmail.com")) list.unshift("vamsigavara@gmail.com");
           state.adminEmails = list;
           return isBuiltInAdmin || list.includes(normalized);
