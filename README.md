@@ -1,6 +1,6 @@
 # Multi-Document Hybrid RAG Research Assistant
 
-A single-page browser prototype for researching across multiple PDF documents. The complete interface and application logic are in [index.html](index.html).
+A single-page browser prototype for researching across multiple PDF documents. The complete interface and application logic are in [index.html](index.html); [app.py](app.py) serves that interface through Streamlit.
 
 ## What is included
 
@@ -12,17 +12,23 @@ A single-page browser prototype for researching across multiple PDF documents. T
 
 The benchmark values and sample corpus displayed in the interface are demonstration content; they are not independently verified results.
 
-## Run it
+## Run with Streamlit
 
-Serve the repository over HTTP, then open the local page. For example, from the repository root:
+Install the project requirements and launch the Streamlit entry point:
 
-```powershell
-python -m http.server 8000
+```bash
+pip install -r requirements.txt
+streamlit run app.py
 ```
 
-Open http://localhost:8000. The page loads Tailwind, fonts, PDF.js, EmailJS, Lucide, and Firebase modules from public CDNs, so an internet connection is needed.
+Streamlit embeds the existing `index.html` interface in the app.
 
-GitHub Pages can also serve the root `index.html` as a static demo.
+## Deploy on Streamlit Community Cloud
+
+1. Push this repository to GitHub.
+2. In Streamlit Community Cloud, create an app from this repository.
+3. Select branch `main` and main file path `app.py`.
+4. Deploy. Streamlit will provide the hosted `streamlit.app` URL.
 
 ## Configuration
 
