@@ -1,6 +1,6 @@
-# Multi-Document Hybrid RAG Research Assistant
+# SPV Engine (Sparse + Dense Vector Fusion Engine)
 
-A single-page browser prototype for researching across multiple PDF documents. The complete interface and application logic are in [index.html](index.html); [app.py](app.py) serves that interface through Streamlit.
+A Streamlit-hosted research assistant prototype that combines sparse lexical search and dense vector retrieval across multiple PDF documents. The complete interface and application logic are in [index.html](index.html); [app.py](app.py) serves that interface through Streamlit.
 
 ## What is included
 
