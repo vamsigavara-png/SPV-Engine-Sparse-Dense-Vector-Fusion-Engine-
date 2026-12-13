@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -94,6 +94,24 @@
     }
     .typing-dot:nth-child(1) { animation-delay: -0.32s; }
     .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+  
+    /* SPV Studio: a calm, editorial workspace palette */
+    :root { color-scheme: light; }
+    body { background:#f5f2eb !important; color:#26352f !important; font-family: Inter, ui-sans-serif, system-ui, sans-serif !important; }
+    header, #app-header { background:#fbfaf6 !important; border-color:#dedbd2 !important; }
+    aside, #sidebar { background:#f0ede5 !important; border-color:#dedbd2 !important; }
+    main, #main-content, #chat-panel, #viewer-panel { background:#fbfaf7 !important; border-color:#e2ded5 !important; }
+    button { transition: background-color .18s ease, color .18s ease, border-color .18s ease, transform .18s ease; }
+    button:hover { transform: translateY(-1px); }
+    .bg-sky-600, .bg-indigo-600, .from-sky-500, .to-indigo-600 { background-color:#2f6d5b !important; }
+    .text-sky-600, .text-sky-500, .text-indigo-600 { color:#2f6d5b !important; }
+    .border-sky-500, .border-indigo-500 { border-color:#85aa97 !important; }
+    .bg-amber-500\/15 { background-color:#f4e8d6 !important; }
+    .rounded-2xl { border-radius:18px !important; }
+    #auth-gate { display:none !important; }
+    button[onclick="openEvalModal()"], button[onclick="restoreSampleDocs()"] { display:none !important; }
+    #header-user-email { display:none !important; }
+    .citation-pill { background:#e6eee8 !important; color:#2f6d5b !important; border:1px solid #d2e1d6 !important; }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased h-screen flex flex-col overflow-hidden selection:bg-sky-500/30 selection:text-sky-200">
@@ -832,87 +850,6 @@
 
     // =========================================================================
     // 1. PRE-LOADED REALISTIC SAMPLE RESEARCH DOCUMENTS
-    // =========================================================================
-    const SAMPLE_DOCUMENTS = [
-      {
-        id: "doc_hybrid_arch",
-        name: "Attention & Hybrid Retrieval Architectures (2025).pdf",
-        type: "sample_pdf",
-        pages: [
-          {
-            pageNumber: 1,
-            title: "1. Introduction & Limitations of Pure Dense Retrieval",
-            sections: [
-              {
-                heading: "1.1 Semantic Drift in Bi-Encoder Embeddings",
-                text: "Dense bi-encoder models such as BAAI/bge-small-en-v1.5 project queries and document passages into a shared 384-dimensional cosine embedding space. While dense vector search excels at capturing broad conceptual paraphrases, it frequently suffers from lexical blind spots when queries contain rare technical acronyms, serial identifiers, or exact mathematical constants."
-              },
-              {
-                heading: "1.2 The Case for Lexical-Semantic Fusion",
-                text: "Sparse retrieval algorithms like Okapi BM25 compute exact term-frequency inverse-document-frequency (TF-IDF) weights with document length normalization (k1=1.5, b=0.75). Combining sparse BM25 lexical matching with dense semantic embeddings closes the precision gap on domain-specific corpora without requiring expensive domain fine-tuning."
-              }
-            ]
-          },
-          {
-            pageNumber: 2,
-            title: "2. Reciprocal Rank Fusion (RRF) & Cross-Encoder Reranking",
-            sections: [
-              {
-                heading: "2.1 Rank-Space Normalization via RRF (k=60)",
-                text: "Raw cosine similarity scores (bounded between -1 and 1) and unbounded BM25 log-odds scores cannot be naively summed. Reciprocal Rank Fusion (RRF) resolves scale mismatch by scoring each candidate document d according to RRF(d) = sum(1 / (k + rank_i(d))), where setting smoothing constant k=60 prevents top-ranked outliers from dominating fused rankings and improves multi-document recall by +14.2%."
-              },
-              {
-                heading: "2.2 Second-Stage Cross-Encoder Attention",
-                text: "After RRF merges the top-15 dense and top-15 sparse candidates into a unified pool of 12 passages, a cross-encoder reranker (ms-marco-MiniLM-L-6-v2) processes the concatenated [CLS] Query [SEP] Passage [SEP] sequence with full token-level cross-attention, filtering noisy false positives down to the top-5 highest-precision contexts."
-              }
-            ]
-          },
-          {
-            pageNumber: 3,
-            title: "3. Layout-Aware Chunking & Table Integrity",
-            sections: [
-              {
-                heading: "3.1 Block-Level Semantic Grouping",
-                text: "Naive fixed-size character splitting frequently severs multi-column paragraphs and financial tables mid-row. Using layout-aware bounding-box extraction (PyMuPDF block grouping) with a target window of 650 characters and 15% sentence-boundary overlap reduced table fragmentation errors by 41% across 10-K SEC filings and arXiv preprints."
-              }
-            ]
-          }
-        ]
-      },
-      {
-        id: "doc_eval_bench",
-        name: "Enterprise RAG Evaluation Benchmarks.pdf",
-        type: "sample_pdf",
-        pages: [
-          {
-            pageNumber: 1,
-            title: "1. Experimental Setup & Hardware Telemetry",
-            sections: [
-              {
-                heading: "1.1 Standardized Evaluation Protocol",
-                text: "We evaluated four enterprise retrieval configurations across 1,200 technical support tickets, API specifications, and hardware datasheets. All pipelines were measured on Page Recall@5, Mean Reciprocal Rank (MRR@5), end-to-end p95 latency, and faithfulness verified against ground-truth page citations."
-              }
-            ]
-          },
-          {
-            pageNumber: 2,
-            title: "2. Comparative Benchmark Results (XR-704B Suite)",
-            sections: [
-              {
-                heading: "2.1 Empirical Gains of Hybrid + Cross-Encoder Pipelines",
-                text: "In the XR-704B hardware specification benchmark, pure dense vector search achieved 72.5% Page Recall@5 at 118ms retrieval latency. Adding BM25 lexical fusion via RRF increased Page Recall@5 to 86.8%. Finally, the full Hybrid + MiniLM Cross-Encoder pipeline (codenamed XR-704B-Rerank) achieved 94.6% Page Recall@5 with an end-to-end retrieval latency of 184ms and reduced unsupported claim hallucinations from 11.4% down to 1.8%."
-              },
-              {
-                heading: "2.2 Zero-Trust Grounding & Citation Verification",
-                text: "Enforcing strict inline citation tags [Source X, p. Y] paired with an explicit refusal policy when top-1 reranker logits fall below the relevance threshold prevented 96% of out-of-corpus fabrications during adversarial red-team testing."
-              }
-            ]
-          }
-        ]
-      }
-    ];
-
-    // =========================================================================
     // 2. APPLICATION STATE
     // =========================================================================
     const state = {
@@ -1298,8 +1235,8 @@
         if (window.lucide) lucide.createIcons();
       }
 
-      // Keep the public sample demo local even when cloud services are configured.
-      const isLocalDemo = authMethod === "Local Demo";
+      // Keep this personal workspace in the browser; no sign-in is required.
+      const isLocalDemo = authMethod === "Local Workspace" || authMethod === "Local Demo";
       let fbUser = null;
       if (isLocalDemo) {
         firebaseUser = null;
@@ -1778,7 +1715,7 @@
 
       state.documents = Array.isArray(loadedDocs) && loadedDocs.length > 0
         ? loadedDocs
-        : JSON.parse(JSON.stringify(SAMPLE_DOCUMENTS));
+        : (Array.isArray(loadedDocs) ? loadedDocs : []);
 
       state.chatHistory = Array.isArray(loadedChats) ? loadedChats : [];
       state.selectedDocId = state.documents[0]?.id || null;
@@ -2234,17 +2171,7 @@
       showToast("Document removed from index");
     };
 
-    window.restoreSampleDocs = async function() {
-      state.documents = JSON.parse(JSON.stringify(SAMPLE_DOCUMENTS));
-      state.selectedDocId = state.documents[0].id;
-      state.selectedPage = 1;
-      state.highlightSnippet = "";
-      rebuildHybridIndex();
-      renderDocumentList();
-      renderDocumentViewer();
-      await persistUserWorkspaceData();
-      showToast("Sample research papers restored");
-    };
+    window.restoreSampleDocs = async function() { state.documents = []; renderDocumentList(); renderDocumentViewer(); };
 
     // =========================================================================
     // 10. UI RENDERING: SIDEBAR, CHAT & CITATION INSPECTOR
@@ -2254,7 +2181,7 @@
       container.innerHTML = "";
 
       if (!state.documents.length) {
-        container.innerHTML = `<p class="text-xs text-slate-400 italic py-2">No documents indexed. Upload a PDF above or click Reset Samples.</p>`;
+        container.innerHTML = `<p class="text-xs text-slate-400 italic py-2">Your library is ready. Add a document to begin.</p>`;
         return;
       }
 
@@ -2819,13 +2746,8 @@
       loadEmailDeliveryConfig();
       if (window.lucide) lucide.createIcons();
 
-      // Restore active session if user refreshed the page
-      try {
-        const saved = JSON.parse(localStorage.getItem("hybrid_rag_active_session") || "null");
-        if (saved && saved.email) {
-          await completeAuthenticatedSignIn(saved.email, saved.name || saved.email.split("@")[0], saved.authMethod || "Session Restored");
-        }
-      } catch (e) {}
+      // Start directly in a private browser workspace. No sample account or seeded documents.
+      await completeAuthenticatedSignIn("researcher@local", "My Workspace", "Local Workspace");
     });
   </script>
 </body>
