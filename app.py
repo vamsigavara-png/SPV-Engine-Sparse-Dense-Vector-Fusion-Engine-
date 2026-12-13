@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 
 import streamlit as st
 import streamlit.components.v1 as components
@@ -47,7 +48,7 @@ bootstrap = (
     + ";</script>"
 )
 html = html_path.read_text(encoding="utf-8")
-html = html.replace('<script type="module">', bootstrap + "\\n<script type=\"module\">', 1)
+html = html.replace('<script type="module">', bootstrap + "\n<script type=\"module\">", 1)
 
 components.html(
     html,
