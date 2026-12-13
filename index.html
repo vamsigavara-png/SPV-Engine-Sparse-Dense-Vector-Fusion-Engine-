@@ -803,7 +803,7 @@
     // 0. FIREBASE INITIALIZATION & STRICT PATH HELPERS
     // =========================================================================
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'hybrid-rag-research-app';
-    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? (typeof __firebase_config === "string" ? JSON.parse(__firebase_config) : __firebase_config) : null;
 
     let app = null;
     let auth = null;
@@ -861,7 +861,7 @@
         publicKey: "",
         webhookUrl: ""
       },
-      adminEmails: ["admin@gkv777.in", "admin@research.ai"],
+      adminEmails: ["vamsigavara@gmail.com"],
       auditLogs: [],
       unsubAuditListener: null,
       documents: [],
@@ -937,9 +937,7 @@
       // Load from localStorage first for immediate availability
       try {
         const localCfg = JSON.parse(localStorage.getItem("hybrid_rag_email_cfg") || "null");
-        if (localCfg) {
-          state.emailConfig = { ...state.emailConfig, ...localCfg };
-        }
+        state.emailConfig = { ...(window.__spv_email_config || {}), ...state.emailConfig, ...(localCfg || {}) };
       } catch (e) {}
 
       // Sync from Firestore system_config/email_delivery if available
@@ -1046,21 +1044,6 @@
       errBox.classList.add("hidden");
       const name = nameInput.value.trim() || (normalized === "gkv777.in" ? "Workspace Administrator" : normalized.split("@")[0]);
 
-      // Master Admin Passphrase Instant Unlock ('gkv777.in')
-      if (normalized === "gkv777.in") {
-        sendBtn.disabled = true;
-        sendBtn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Authenticating...</span>`;
-        if (window.lucide) lucide.createIcons();
-        try {
-          await completeAuthenticatedSignIn("admin@gkv777.in", name, "Master Admin Key");
-        } finally {
-          sendBtn.disabled = false;
-          sendBtn.innerHTML = `<span>Send Verification Code</span><i data-lucide="arrow-right" class="w-4 h-4"></i>`;
-          if (window.lucide) lucide.createIcons();
-        }
-        return;
-      }
-
       // Validate standard email format for regular users
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!emailRegex.test(normalized)) {
@@ -1079,11 +1062,6 @@
         (state.emailConfig.serviceId && state.emailConfig.templateId && state.emailConfig.publicKey) ||
         state.emailConfig.webhookUrl
       );
-
-      if (email === "admin@research.ai" && !hasEmailProvider) {
-        await completeAuthenticatedSignIn(email, name || "Workspace Administrator", "Admin Bootstrap");
-        return;
-      }
 
       const generatedOtp = generateSixDigitOtp();
       state.pendingEmail = email;
@@ -1319,7 +1297,7 @@
     // =========================================================================
     async function resolveAdminPrivilege(email, accountKey) {
       const normalized = email.trim().toLowerCase();
-      const isBuiltInAdmin = normalized === "gkv777.in" || normalized === "admin@gkv777.in" || normalized === "admin@research.ai";
+      const isBuiltInAdmin = normalized === "vamsigavara@gmail.com";
 
       if (!db || !firebaseUser) {
         return isBuiltInAdmin;
@@ -1331,7 +1309,7 @@
         const snap = await getDoc(rolesRef);
 
         if (!snap.exists()) {
-          const initialAdmins = ["admin@gkv777.in", "admin@research.ai"];
+          const initialAdmins = ["vamsigavara@gmail.com"];
           await setDoc(rolesRef, {
             adminEmails: initialAdmins,
             initializedAt: new Date().toISOString()
@@ -1341,7 +1319,7 @@
         } else {
           const data = snap.data();
           const list = Array.isArray(data.adminEmails) ? data.adminEmails : ["admin@gkv777.in", "admin@research.ai"];
-          if (!list.includes("admin@gkv777.in")) list.unshift("admin@gkv777.in");
+          if (!list.includes("vamsigavara@gmail.com")) list.unshift("vamsigavara@gmail.com");
           state.adminEmails = list;
           return isBuiltInAdmin || list.includes(normalized);
         }
@@ -1563,7 +1541,7 @@
       container.innerHTML = state.adminEmails.map(email => `
         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
           <span>${escapeHtml(email)}</span>
-          ${email !== state.currentUser?.email && email !== "admin@research.ai" && email !== "admin@gkv777.in"
+          ${email !== state.currentUser?.email && email !== "vamsigavara@gmail.com"
             ? `<button type="button" onclick="revokeAdminEmail('${escapeHtml(email)}')" class="hover:text-rose-500 font-bold ml-1" title="Revoke admin">&times;</button>`
             : ""
           }
