@@ -157,7 +157,7 @@
         <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
           SPV Engine (Sparse + Dense Vector Fusion Engine)
         </h1>
-        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+        <p id="auth-intro-copy" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
           Sign in with your email to open your private research workspace.
         </p>
       </div>
@@ -216,6 +216,13 @@
             <span>Send Verification Code</span>
             <i data-lucide="arrow-right" class="w-4 h-4"></i>
           </button>
+
+          <div class="pt-3 border-t border-slate-200 dark:border-slate-700 space-y-2">
+            <button id="demo-start-btn" type="button" onclick="handleDemoSessionStart()" class="w-full py-3 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm transition">
+              Try the 3-minute demo
+            </button>
+            <p id="demo-session-note" class="text-[11px] text-center text-slate-500 dark:text-slate-400">One demo per browser. Refreshing the page will not restart the timer.</p>
+          </div>
         </form>
 
         <!-- Step 2: 6-Digit OTP Verification -->
@@ -295,6 +302,11 @@
       <div id="sync-status-pill" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
         <span id="sync-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
         <span id="sync-label">Local Storage</span>
+      </div>
+
+      <div id="demo-timer-pill" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-900 border border-amber-300">
+        <i data-lucide="timer" class="w-3.5 h-3.5"></i>
+        <span id="demo-timer-label">Demo · 03:00</span>
       </div>
 
       <!-- Retrieval Mode Pill Switcher -->
@@ -1036,6 +1048,164 @@
 
     window.handleLocalDemoSignIn = async function() {
       await completeAuthenticatedSignIn("demo@sample.local", "Local Demo", "Local Demo");
+    };
+
+    const DEMO_EXPIRY_KEY = "spv_demo_expires_at";
+    const DEMO_USED_KEY = "spv_demo_used";
+
+    function formatDemoTime(ms) {
+      const seconds = Math.max(0, Math.ceil(ms / 1000));
+      return String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
+    }
+
+    function updateDemoButtonState() {
+      const btn = document.getElementById("demo-start-btn");
+      const note = document.getElementById("demo-session-note");
+      const intro = document.getElementById("auth-intro-copy");
+      if (!btn) return;
+      const used = localStorage.getItem(DEMO_USED_KEY) === "true";
+      const expiresAt = Number(localStorage.getItem(DEMO_EXPIRY_KEY) || 0);
+      const remaining = expiresAt - Date.now();
+
+      if (used && remaining <= 0) {
+        btn.disabled = true;
+        btn.textContent = "Demo ended · sign-in required";
+        if (note) note.textContent = "Your demo time has ended. Sign in with your email to continue.";
+        if (intro) intro.textContent = "Your 3-minute demo has ended. Sign in with your email to continue.";
+      } else if (used) {
+        btn.disabled = false;
+        btn.textContent = "Resume demo · " + formatDemoTime(remaining);
+        if (note) note.textContent = "Your original demo timer keeps running across refreshes.";
+        if (intro) intro.textContent = "Resume your remaining demo time, or sign in with your email.";
+      } else {
+        btn.disabled = false;
+        btn.textContent = "Try the 3-minute demo";
+        if (note) note.textContent = "One demo per browser. Refreshing the page will not restart the timer.";
+        if (intro) intro.textContent = "Sign in with your email to open your private research workspace.";
+      }
+    }
+
+    function createDemoDocuments() {
+      return [{
+        id: "spv_quick_demo",
+        name: "SPV Engine · Quick Demo Guide",
+        type: "sample_pdf",
+        pages: [
+          {
+            pageNumber: 1,
+            title: "A quick tour of SPV Engine",
+            sections: [
+              {
+                heading: "What SPV Engine does",
+                text: "SPV Engine combines sparse lexical search with dense semantic search. Sparse search can match exact words, product names, and identifiers. Dense search can find passages that express a similar idea with different wording. The app blends these results to help find useful passages across uploaded documents."
+              },
+              {
+                heading: "How to try it",
+                text: "Ask a question about why combining exact term matching and meaning-based search can help. The answer should use this guide as its source and include a citation to page 1. You can also upload your own PDF, TXT, or MD files during the demo."
+              }
+            ]
+          },
+          {
+            pageNumber: 2,
+            title: "Working with sources",
+            sections: [
+              {
+                heading: "Source citations",
+                text: "Answers are grounded in passages retrieved from the current document library. Citations identify the source document and page so a reader can inspect the supporting text."
+              },
+              {
+                heading: "Demo privacy",
+                text: "The demo uses a temporary browser-only workspace. Its sample guide, uploads, and conversation are cleared when the three-minute timer ends. Signing in opens a separate account workspace."
+              }
+            ]
+          }
+        ]
+      }];
+    }
+
+    async function enterDemoWorkspace(expiresAt) {
+      await completeAuthenticatedSignIn("demo@spv.local", "Demo Workspace", "Local Demo");
+      if (!state.documents.length) state.documents = createDemoDocuments();
+      state.selectedDocId = state.selectedDocId || state.documents[0]?.id || null;
+      state.selectedPage = 1;
+      rebuildHybridIndex();
+      renderDocumentList();
+      renderDocumentViewer();
+      renderSavedChatHistory();
+      await persistUserWorkspaceData();
+      startDemoCountdown(expiresAt);
+    }
+
+    function startDemoCountdown(expiresAt) {
+      if (window.demoCountdownInterval) clearInterval(window.demoCountdownInterval);
+      const pill = document.getElementById("demo-timer-pill");
+      const label = document.getElementById("demo-timer-label");
+      const tick = () => {
+        const remaining = expiresAt - Date.now();
+        if (remaining <= 0) {
+          clearInterval(window.demoCountdownInterval);
+          window.demoCountdownInterval = null;
+          endDemoSession();
+          return;
+        }
+        label.textContent = "Demo · " + formatDemoTime(remaining);
+        pill.classList.remove("hidden");
+        pill.classList.add("inline-flex");
+        updateDemoButtonState();
+      };
+      tick();
+      window.demoCountdownInterval = setInterval(tick, 1000);
+    }
+
+    function endDemoSession() {
+      if (window.demoCountdownInterval) clearInterval(window.demoCountdownInterval);
+      window.demoCountdownInterval = null;
+      document.getElementById("demo-timer-pill").classList.add("hidden");
+      document.getElementById("demo-timer-pill").classList.remove("inline-flex");
+      if (state.unsubAuditListener) state.unsubAuditListener();
+      state.unsubAuditListener = null;
+      state.currentUser = null;
+      state.documents = [];
+      state.chunks = [];
+      state.chatHistory = [];
+      state.auditLogs = [];
+      state.selectedDocId = null;
+      firebaseUser = null;
+      try {
+        localStorage.removeItem("hybrid_rag_active_session");
+        localStorage.removeItem("hybrid_rag_ws_" + emailToAccountKey("demo@spv.local"));
+      } catch (e) {}
+      document.getElementById("messages-container").innerHTML = "";
+      document.getElementById("auth-otp-form").classList.add("hidden");
+      document.getElementById("auth-email-form").classList.remove("hidden");
+      document.getElementById("auth-email-input").value = "";
+      document.getElementById("admin-password-input").value = "";
+      document.getElementById("auth-gate").classList.remove("hidden");
+      updateAdminLoginVisibility();
+      updateDemoButtonState();
+      showToast("Demo ended. Sign in to continue.");
+    }
+
+    window.handleDemoSessionStart = async function() {
+      const used = localStorage.getItem(DEMO_USED_KEY) === "true";
+      let expiresAt = Number(localStorage.getItem(DEMO_EXPIRY_KEY) || 0);
+      if (used && expiresAt <= Date.now()) {
+        endDemoSession();
+        return;
+      }
+      if (!used) {
+        expiresAt = Date.now() + 3 * 60 * 1000;
+        localStorage.setItem(DEMO_USED_KEY, "true");
+        localStorage.setItem(DEMO_EXPIRY_KEY, String(expiresAt));
+      }
+      const button = document.getElementById("demo-start-btn");
+      button.disabled = true;
+      try {
+        await enterDemoWorkspace(expiresAt);
+      } finally {
+        button.disabled = false;
+        updateDemoButtonState();
+      }
     };
 
     window.updateAdminLoginVisibility = function() {
@@ -2781,22 +2951,28 @@
       updateAdminLoginVisibility();
       if (window.lucide) lucide.createIcons();
 
-      // Restore an email-verified session only. Local demo sessions must sign in again.
+      // A demo uses one fixed expiry timestamp, so refreshes cannot restart its 3-minute clock.
       try {
         const saved = JSON.parse(localStorage.getItem("hybrid_rag_active_session") || "null");
+        const demoExpiry = Number(localStorage.getItem(DEMO_EXPIRY_KEY) || 0);
+        const resumableDemo = saved?.authMethod === "Local Demo" && demoExpiry > Date.now();
         const savedAdminSession = saved?.email?.toLowerCase() === "vamsigavara@gmail.com"
           && saved.authMethod === "Admin Password"
           && auth?.currentUser?.email?.toLowerCase() === "vamsigavara@gmail.com";
         const savedEmailOtpSession = saved?.email && saved.email.toLowerCase() !== "vamsigavara@gmail.com"
           && saved.authMethod !== "Local Workspace" && saved.authMethod !== "Local Demo";
-        if (savedAdminSession || savedEmailOtpSession) {
+        if (resumableDemo) {
+          await enterDemoWorkspace(demoExpiry);
+        } else if (savedAdminSession || savedEmailOtpSession) {
           await completeAuthenticatedSignIn(saved.email, saved.name || saved.email.split("@")[0], saved.authMethod);
         } else {
           localStorage.removeItem("hybrid_rag_active_session");
           document.getElementById("auth-gate").classList.remove("hidden");
+          updateDemoButtonState();
         }
       } catch (e) {
         document.getElementById("auth-gate").classList.remove("hidden");
+        updateDemoButtonState();
       }
     });
   </script>
