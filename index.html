@@ -188,8 +188,15 @@
               autocomplete="email"
               required
               placeholder="name@company.com"
+              oninput="updateAdminLoginVisibility()"
               class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 text-slate-900 dark:text-white placeholder-slate-400"
             />
+          </div>
+
+          <div id="admin-password-row" class="hidden space-y-2 pt-3 border-t border-slate-200 dark:border-slate-700">
+            <label for="admin-password-input" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Admin password</label>
+            <input id="admin-password-input" type="password" autocomplete="current-password" placeholder="Enter your Firebase admin password" class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 text-slate-900 dark:text-white placeholder-slate-400" />
+            <button id="admin-password-btn" type="button" onclick="handleAdminPasswordSignIn(event)" class="w-full py-3 px-4 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold text-sm flex items-center justify-center gap-2 transition">Sign in as admin</button>
           </div>
 
           <!-- Actionable Email Delivery Diagnostic Box (Shown only if EmailJS/SMTP returns an error) -->
@@ -791,7 +798,7 @@
   <!-- Firebase Modular SDK (v11.6.1) + Application Logic -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, signInWithEmailAndPassword, signOut as firebaseSignOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getFirestore, doc, getDoc, setDoc, addDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // Configure PDF.js worker
@@ -1029,6 +1036,53 @@
 
     window.handleLocalDemoSignIn = async function() {
       await completeAuthenticatedSignIn("demo@sample.local", "Local Demo", "Local Demo");
+    };
+
+    window.updateAdminLoginVisibility = function() {
+      const email = (document.getElementById("auth-email-input")?.value || "").trim().toLowerCase();
+      const isAdminEmail = email === "vamsigavara@gmail.com";
+      document.getElementById("admin-password-row")?.classList.toggle("hidden", !isAdminEmail);
+      document.getElementById("send-otp-btn")?.classList.toggle("hidden", isAdminEmail);
+    };
+
+    window.handleAdminPasswordSignIn = async function(event) {
+      event.preventDefault();
+      const email = document.getElementById("auth-email-input").value.trim().toLowerCase();
+      const password = document.getElementById("admin-password-input").value;
+      const name = document.getElementById("auth-name-input").value.trim() || "Vamsi Gavara";
+      const errorBox = document.getElementById("auth-send-error-box");
+      const errorTitle = document.getElementById("auth-send-error-title");
+      const errorDetail = document.getElementById("auth-send-error-detail");
+      const button = document.getElementById("admin-password-btn");
+
+      if (email !== "vamsigavara@gmail.com") {
+        errorTitle.textContent = "Admin email required";
+        errorDetail.textContent = "Enter the configured admin email to use password sign-in.";
+        errorBox.classList.remove("hidden");
+        return;
+      }
+      if (!auth || !firebaseConfig) {
+        errorTitle.textContent = "Firebase is not configured";
+        errorDetail.textContent = "Add the Firebase project settings in Streamlit Cloud Secrets, then create the admin account in Firebase Authentication.";
+        errorBox.classList.remove("hidden");
+        return;
+      }
+
+      errorBox.classList.add("hidden");
+      button.disabled = true;
+      button.textContent = "Signing in…";
+      try {
+        const credential = await signInWithEmailAndPassword(auth, email, password);
+        firebaseUser = credential.user;
+        await completeAuthenticatedSignIn(email, name, "Admin Password");
+      } catch (err) {
+        errorTitle.textContent = "Admin sign-in failed";
+        errorDetail.textContent = "Check your password and confirm this account exists in the configured Firebase project.";
+        errorBox.classList.remove("hidden");
+      } finally {
+        button.disabled = false;
+        button.textContent = "Sign in as admin";
+      }
     };
 
     window.handleSendOtp = async function(e) {
@@ -1269,6 +1323,8 @@
     }
 
     window.handleSignOut = function() {
+      if (auth) firebaseSignOut(auth).catch(() => {});
+      firebaseUser = null;
       if (state.unsubAuditListener) {
         state.unsubAuditListener();
         state.unsubAuditListener = null;
@@ -2718,13 +2774,19 @@
     window.addEventListener("DOMContentLoaded", async () => {
       setupOtpInputs();
       loadEmailDeliveryConfig();
+      updateAdminLoginVisibility();
       if (window.lucide) lucide.createIcons();
 
       // Restore an email-verified session only. Local demo sessions must sign in again.
       try {
         const saved = JSON.parse(localStorage.getItem("hybrid_rag_active_session") || "null");
-        if (saved && saved.email && saved.authMethod !== "Local Workspace" && saved.authMethod !== "Local Demo") {
-          await completeAuthenticatedSignIn(saved.email, saved.name || saved.email.split("@")[0], saved.authMethod || "Email OTP");
+        const savedAdminSession = saved?.email?.toLowerCase() === "vamsigavara@gmail.com"
+          && saved.authMethod === "Admin Password"
+          && auth?.currentUser?.email?.toLowerCase() === "vamsigavara@gmail.com";
+        const savedEmailOtpSession = saved?.email && saved.email.toLowerCase() !== "vamsigavara@gmail.com"
+          && saved.authMethod !== "Local Workspace" && saved.authMethod !== "Local Demo";
+        if (savedAdminSession || savedEmailOtpSession) {
+          await completeAuthenticatedSignIn(saved.email, saved.name || saved.email.split("@")[0], saved.authMethod);
         } else {
           localStorage.removeItem("hybrid_rag_active_session");
           document.getElementById("auth-gate").classList.remove("hidden");
