@@ -50,9 +50,13 @@ Use only synthetic or public sample documents in this demo.
 
 ## Admin access and hosted settings
 
-Only `vamsigavara@gmail.com` is allowlisted for the System Audit panel after email OTP verification. Public demo sign-in and the legacy master-key shortcut are removed. The panel stores and reads login audit records through Firebase Firestore.
+The admin email is `vamsigavara@gmail.com`. Entering that address reveals a password field and bypasses OTP; the password is verified by Firebase Authentication. Other users continue to sign in with email OTP. The admin panel contains the EmailJS settings form, so OTP delivery can be configured after the first admin sign-in.
 
-Add the following under **Streamlit Community Cloud → App settings → Secrets** to enable OTP delivery and hosted audit storage. Firebase Authentication and Firestore must also be enabled for that Firebase project.
+Before the first sign-in:
+
+1. In Firebase Console, enable **Authentication → Email/Password** and create the user `vamsigavara@gmail.com` with an admin password.
+2. Enable **Authentication → Anonymous** so regular OTP users can save their workspaces.
+3. Add Firebase's public client configuration to **Streamlit Community Cloud → App settings → Secrets**:
 
 ```toml
 [firebase]
@@ -60,11 +64,10 @@ apiKey = "YOUR_FIREBASE_WEB_API_KEY"
 authDomain = "YOUR_FIREBASE_AUTH_DOMAIN"
 projectId = "YOUR_FIREBASE_PROJECT_ID"
 appId = "YOUR_FIREBASE_APP_ID"
-
-[emailjs]
-service_id = "YOUR_EMAILJS_SERVICE_ID"
-template_id = "YOUR_EMAILJS_TEMPLATE_ID"
-public_key = "YOUR_EMAILJS_PUBLIC_KEY"
 ```
 
-Without these settings, the app cannot send sign-in codes or persist audit records. Keep private credentials in Streamlit Secrets rather than committing them to GitHub.
+4. Publish the repository's `firestore.rules` to Firebase Console → Firestore Database → Rules. This keeps audit-log reads and admin settings restricted to the admin email.
+5. Sign in with the admin email and Firebase password. Add the EmailJS Service ID, Template ID, and Public Key in **System Audit → Email Delivery Configuration**.
+
+The admin password is stored by Firebase Authentication, never in this repository or Streamlit Secrets. Login audit events record email, device/browser details, IP address, and approximate location. Tell users before enabling this collection.
+
