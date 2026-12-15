@@ -113,25 +113,120 @@
     #header-user-email { display:none !important; }
     .citation-pill { background:#e6eee8 !important; color:#2f6d5b !important; border:1px solid #d2e1d6 !important; }
 
-    /* Warm, human-centered SPV workspace */
-    body { background:#f4f1e9 !important; color:#263b33 !important; }
-    body > header { background:#fffdf8 !important; border-color:#e2dbcc !important; }
-    #left-sidebar { background:#eff2e9 !important; border-right:1px solid #dfe4d8 !important; }
-    #pane-chat, #pane-viewer { background:#f7f6f0 !important; }
-    #chat-feed { background:#f7f6f0 !important; }
-    .bg-white { background-color:#fffdf8 !important; }
-    .bg-slate-50, .bg-slate-100 { background-color:#f0efe8 !important; }
-    .bg-slate-200 { background-color:#e4e8dd !important; }
-    .text-slate-900 { color:#263b33 !important; }
-    .text-slate-600, .text-slate-500 { color:#66776d !important; }
-    .border-slate-200, .border-slate-300 { border-color:#e1dfd5 !important; }
-    .bg-gradient-to-br { background:linear-gradient(135deg,#2f6d5b,#558b70) !important; }
-    .bg-sky-600, .bg-sky-500, .bg-indigo-600 { background:#2f6d5b !important; }
-    .hover\\:bg-sky-500:hover, .hover\\:bg-sky-600:hover { background:#245747 !important; }
-    .text-sky-600, .text-sky-500 { color:#2f6d5b !important; }
-    .shadow-sky-500\\/20, .shadow-sky-500\\/25 { --tw-shadow-color:rgba(47,109,91,.16) !important; }
-    #theme-toggle, #benchmark-nav-btn { display:none !important; }
-    .citation-pill { background:#e7efe8 !important; color:#2f6d5b !important; border:1px solid #d5e2d7 !important; }
+    /* SPV 3D Observatory visual system */
+    :root { color-scheme: dark; }
+    html, body { background:#070b14 !important; color:#e5efff !important; }
+    body { font-family:Inter,ui-sans-serif,system-ui,sans-serif !important; position:relative; }
+    body::before {
+      content:""; position:fixed; inset:0; pointer-events:none; z-index:-1;
+      background:
+        radial-gradient(ellipse at 74% 30%,rgba(25,211,194,.12),transparent 34%),
+        radial-gradient(ellipse at 20% 78%,rgba(114,74,255,.10),transparent 36%),
+        linear-gradient(145deg,#080d18 0%,#0b1321 50%,#070b14 100%);
+    }
+    body::after {
+      content:""; position:fixed; inset:0; pointer-events:none; z-index:-1; opacity:.11;
+      background-image:linear-gradient(rgba(139,174,205,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(139,174,205,.12) 1px,transparent 1px);
+      background-size:44px 44px; mask-image:linear-gradient(to bottom,black,transparent 84%);
+    }
+    body > header {
+      background:rgba(7,13,23,.94) !important; border-color:rgba(117,151,190,.18) !important;
+      box-shadow:0 10px 32px rgba(0,0,0,.22),inset 0 -1px rgba(78,213,202,.12);
+      backdrop-filter:blur(18px);
+    }
+    #left-sidebar {
+      background:linear-gradient(180deg,rgba(13,23,38,.98),rgba(8,14,25,.98)) !important;
+      border-color:rgba(115,151,193,.18) !important; box-shadow:12px 0 40px rgba(0,0,0,.18);
+    }
+    #pane-chat,#pane-viewer { background:rgba(7,12,21,.90) !important; border-color:rgba(113,149,188,.16) !important; }
+    #chat-feed { background:transparent !important; }
+    #auth-gate {
+      background:
+        radial-gradient(ellipse at 75% 30%,rgba(18,209,194,.15),transparent 38%),
+        radial-gradient(ellipse at 15% 78%,rgba(104,77,255,.14),transparent 36%),
+        linear-gradient(145deg,#080d18,#0b1321 52%,#070b14) !important;
+      isolation:isolate;
+    }
+    #auth-gate::before {
+      content:""; position:fixed; width:min(62vw,650px); aspect-ratio:1; right:-13vw; top:8vh;
+      border-radius:50%; border:1px solid rgba(82,232,219,.22);
+      box-shadow:inset 0 0 70px rgba(62,190,255,.08),0 0 75px rgba(28,216,203,.08);
+      background:radial-gradient(circle at 38% 34%,rgba(70,239,221,.12),rgba(45,96,173,.035) 34%,transparent 66%);
+      transform:rotateX(62deg) rotateZ(-18deg); pointer-events:none; z-index:-1;
+    }
+    #auth-gate > div { position:relative; z-index:1; }
+    #auth-gate .bg-white,#admin-audit-modal > div {
+      background:linear-gradient(145deg,rgba(18,30,48,.96),rgba(9,16,28,.98)) !important;
+      border-color:rgba(115,163,203,.25) !important;
+      box-shadow:0 28px 90px rgba(0,0,0,.50),inset 0 1px rgba(255,255,255,.055),0 0 36px rgba(34,210,204,.045) !important;
+    }
+    #auth-gate input,#admin-audit-modal input {
+      background:rgba(5,11,20,.72) !important; color:#edf6ff !important;
+      border-color:rgba(124,158,196,.24) !important;
+    }
+    #auth-gate label,#admin-audit-modal h3,#admin-audit-modal h4 { color:#e6efff !important; }
+    #auth-gate p,#left-sidebar p,#pane-chat p,#pane-viewer p { color:#92a5ba !important; }
+    #auth-gate h1,#pane-chat h2,#pane-chat h3 { color:#edf6ff !important; }
+    .bg-white { background:rgba(17,27,43,.88) !important; }
+    .bg-slate-50,.bg-slate-100 { background:rgba(11,19,32,.86) !important; }
+    .bg-slate-200 { background:rgba(74,93,117,.42) !important; }
+    .text-slate-900,.text-slate-800 { color:#e9f2ff !important; }
+    .text-slate-700,.text-slate-600,.text-slate-500 { color:#a3b4c8 !important; }
+    .text-slate-400 { color:#8296ad !important; }
+    .border-slate-200,.border-slate-300,.border-slate-800 { border-color:rgba(113,149,188,.20) !important; }
+    .bg-gradient-to-br { background:linear-gradient(135deg,#0baea8,#506cf6) !important; }
+    .bg-sky-600,.bg-sky-500 { background:#12b8b0 !important; }
+    .bg-indigo-600 { background:#6554e8 !important; }
+    .text-sky-600,.text-sky-500 { color:#54e7dc !important; }
+    .text-indigo-600 { color:#9b8aff !important; }
+    .citation-pill { background:rgba(30,199,190,.12) !important;color:#8cf5ed !important;border:1px solid rgba(30,199,190,.30) !important; }
+    #admin-console-nav-btn { box-shadow:0 0 22px rgba(246,177,75,.10); }
+    #admin-audit-modal { background:rgba(2,5,12,.82) !important; backdrop-filter:blur(20px) saturate(130%); }
+    #drop-zone { background:rgba(9,17,29,.88) !important; border-color:rgba(35,207,204,.28) !important; }
+    #query-form { background:rgba(9,15,25,.94) !important; border-color:rgba(113,149,188,.20) !important; }
+    button { transition:background-color .18s ease,color .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease; }
+    button:hover { transform:translateY(-1px); }
+    button:focus-visible,input:focus-visible { outline:2px solid rgba(72,231,220,.7); outline-offset:2px; }
+
+    .spv-visual-stage {
+      min-height:218px; position:relative; display:grid; grid-template-columns:minmax(0,1.1fr) minmax(190px,.9fr);
+      align-items:center; overflow:hidden; border-radius:22px; padding:22px 26px;
+      border:1px solid rgba(109,159,205,.25);
+      background:radial-gradient(ellipse at 78% 50%,rgba(20,177,174,.15),transparent 39%),linear-gradient(125deg,rgba(15,27,45,.97),rgba(7,13,24,.98));
+      box-shadow:inset 0 1px rgba(255,255,255,.06),0 20px 55px rgba(0,0,0,.25),0 0 36px rgba(18,198,189,.035);
+      isolation:isolate;
+    }
+    .spv-visual-stage::before { content:"";position:absolute;inset:0;z-index:-1;opacity:.26;background-image:linear-gradient(rgba(150,184,219,.11) 1px,transparent 1px),linear-gradient(90deg,rgba(150,184,219,.11) 1px,transparent 1px);background-size:28px 28px;mask-image:linear-gradient(100deg,black,transparent 90%); }
+    .spv-stage-copy { position:relative;z-index:2;max-width:490px; }
+    .spv-stage-kicker { display:inline-flex;align-items:center;gap:8px;color:#6fe9df;font:600 10px 'JetBrains Mono',monospace;letter-spacing:.16em;text-transform:uppercase; }
+    .spv-stage-signal { width:7px;height:7px;border-radius:50%;background:#57eddb;box-shadow:0 0 12px #57eddb; }
+    .spv-stage-title { margin:12px 0 6px;color:#f3f7ff;font-size:clamp(19px,2.3vw,28px);font-weight:750;letter-spacing:-.04em;line-height:1.1; }
+    .spv-stage-title span { color:#83e9e0;text-shadow:0 0 28px rgba(83,231,219,.18); }
+    .spv-stage-desc { max-width:420px;color:#94a9c2;font-size:12px;line-height:1.65; }
+    .spv-stage-flow { display:flex;flex-wrap:wrap;gap:7px;margin-top:15px; }
+    .spv-stage-flow span { padding:6px 9px;border-radius:999px;border:1px solid rgba(128,165,204,.21);background:rgba(4,10,20,.44);color:#bdcce0;font:500 9px 'JetBrains Mono',monospace;letter-spacing:.06em; }
+    .spv-stage-flow b { color:#55e6dc;font-weight:600; }
+    .spv-scene { height:190px;position:relative;display:grid;place-items:center;perspective:700px; }
+    .spv-orbit-scene { width:188px;height:168px;position:relative;transform-style:preserve-3d;animation:spv-float 7s ease-in-out infinite; }
+    .spv-orbit-ring { position:absolute;left:50%;top:48%;width:160px;height:62px;border:1px solid rgba(72,234,223,.48);border-radius:50%;transform-style:preserve-3d;box-shadow:0 0 18px rgba(38,220,207,.12),inset 0 0 14px rgba(38,220,207,.07); }
+    .spv-orbit-ring.r1 { transform:translate(-50%,-50%) rotateX(68deg) rotateZ(-18deg); }
+    .spv-orbit-ring.r2 { width:142px;height:74px;border-color:rgba(139,112,255,.60);transform:translate(-50%,-50%) rotateY(62deg) rotateZ(34deg); }
+    .spv-orbit-ring.r3 { width:178px;height:48px;border-color:rgba(68,167,255,.55);transform:translate(-50%,-50%) rotateX(28deg) rotateZ(58deg); }
+    .spv-orbit-ring.r4 { width:126px;height:126px;border-color:rgba(234,179,90,.22);transform:translate(-50%,-50%) rotateX(74deg) rotateZ(-52deg); }
+    .spv-fusion-core { position:absolute;left:50%;top:48%;width:57px;height:57px;border-radius:50%;transform:translate(-50%,-50%) translateZ(22px);display:grid;place-items:center;color:#e7fffb;font:700 12px 'JetBrains Mono',monospace;letter-spacing:.08em;background:radial-gradient(circle at 34% 27%,#d7fffb 0%,#55e8de 13%,#186e83 39%,#302d89 72%,#12172f 100%);box-shadow:0 0 18px rgba(68,235,222,.75),0 0 48px rgba(99,104,255,.36),inset -7px -9px 16px rgba(0,0,0,.55),inset 3px 3px 8px rgba(255,255,255,.50);animation:spv-core-pulse 4s ease-in-out infinite; }
+    .spv-orbit-node { position:absolute;width:8px;height:8px;border-radius:50%;background:#c8fff8;box-shadow:0 0 13px 4px rgba(81,239,224,.66); }
+    .spv-orbit-node.n1 { top:14px;left:53px; }.spv-orbit-node.n2 { right:11px;top:79px;background:#d9ceff;box-shadow:0 0 14px 4px rgba(155,132,255,.70); }.spv-orbit-node.n3 { left:28px;bottom:21px;background:#ffe4af;box-shadow:0 0 13px 4px rgba(244,184,102,.55); }
+    .spv-scene-label { position:absolute;bottom:2px;left:50%;transform:translateX(-50%);white-space:nowrap;color:#7389a4;font:500 8px 'JetBrains Mono',monospace;letter-spacing:.18em; }
+    @keyframes spv-float { 0%,100% { transform:translateY(0) rotateX(0) rotateY(-3deg); } 50% { transform:translateY(-8px) rotateX(3deg) rotateY(4deg); } }
+    @keyframes spv-core-pulse { 0%,100% { box-shadow:0 0 18px rgba(68,235,222,.65),0 0 42px rgba(99,104,255,.28),inset -7px -9px 16px rgba(0,0,0,.55),inset 3px 3px 8px rgba(255,255,255,.5); } 50% { box-shadow:0 0 26px rgba(68,235,222,.9),0 0 58px rgba(99,104,255,.42),inset -7px -9px 16px rgba(0,0,0,.55),inset 3px 3px 8px rgba(255,255,255,.5); } }
+    @media (max-width:700px) {
+      .spv-visual-stage { min-height:190px;grid-template-columns:minmax(0,1fr) 120px;padding:18px 16px; }
+      .spv-scene { height:150px;transform:scale(.78);transform-origin:center; }
+      .spv-stage-desc { font-size:11px; }
+      .spv-stage-flow span { font-size:8px;padding:5px 7px; }
+    }
+    @media (max-width:420px) { .spv-visual-stage { grid-template-columns:minmax(0,1fr); }.spv-scene { position:absolute;right:-37px;top:12px;opacity:.48; }.spv-stage-copy { max-width:75%; } }
+    @media (prefers-reduced-motion:reduce) { .spv-orbit-scene,.spv-fusion-core { animation:none !important; } }
 
   </style>
 </head>
@@ -450,6 +545,22 @@
 
         <!-- Chat Scroll Feed -->
         <div id="chat-feed" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+          <section class="spv-visual-stage" aria-label="SPV hybrid retrieval pipeline visualization">
+            <div class="spv-stage-copy">
+              <div class="spv-stage-kicker"><span class="spv-stage-signal"></span> HYBRID RETRIEVAL / BM25 × VECTOR × RRF</div>
+              <h2 class="spv-stage-title">One query.<br><span>Two retrieval paths.</span></h2>
+              <p class="spv-stage-desc">Sparse keywords and semantic vectors meet in one grounded research flow.</p>
+              <div class="spv-stage-flow"><span><b>01</b> SPARSE</span><span><b>02</b> DENSE</span><span><b>03</b> FUSION</span></div>
+            </div>
+            <div class="spv-scene" aria-hidden="true">
+              <div class="spv-orbit-scene">
+                <i class="spv-orbit-ring r1"></i><i class="spv-orbit-ring r2"></i><i class="spv-orbit-ring r3"></i><i class="spv-orbit-ring r4"></i>
+                <i class="spv-orbit-node n1"></i><i class="spv-orbit-node n2"></i><i class="spv-orbit-node n3"></i>
+                <div class="spv-fusion-core">SPV</div>
+                <div class="spv-scene-label">RECIPROCAL RANK FUSION</div>
+              </div>
+            </div>
+          </section>
           <!-- Welcome Card -->
           <div class="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-3">
             <div class="flex items-center justify-between gap-2.5">
